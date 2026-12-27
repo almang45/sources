@@ -57,6 +57,11 @@ LABEL = re.compile(
 REPEATED = 6
 
 
+def accepted() -> dict[str, str]:
+    """The hosts whose findings are right to be there, each with the reason."""
+    return json.loads(EXPECTED.read_text(encoding="utf-8")) if EXPECTED.exists() else {}
+
+
 def lines(body: str) -> list[str]:
     """The text of each paragraph, in order."""
     found = PARAGRAPH.findall(body)
@@ -115,7 +120,7 @@ def main() -> int:
     parser.add_argument("hosts", nargs="*", help="Hosts to read. Every recorded one by default")
     options = parser.parse_args()
 
-    expected = json.loads(EXPECTED.read_text(encoding="utf-8")) if EXPECTED.exists() else {}
+    expected = accepted()
     recorded = hosts(ROOT)
     unknown = sorted(set(options.hosts) - set(recorded))
     if unknown:

@@ -18,12 +18,14 @@ doubtful is said in words for the person who reviews it.
 
 from __future__ import annotations
 
+import json
 import math
 import re
 from collections import Counter
 from collections.abc import Iterator
 from copy import deepcopy
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 from html import unescape
 from pathlib import Path
 from typing import Any
@@ -50,7 +52,7 @@ from build_spec import (
     unique,
     weigh,
 )
-from check_bodies import look
+from check_bodies import accepted, look
 from find_text import readable
 from sourcelib import Interpreter, Repository
 from sourcelib.models import Novel
@@ -76,6 +78,7 @@ FILTER = r"\[href[*^$]?=(?:'[^']*'|\"[^\"]*\")\](?![^()]*\))|:not\(\s*\[href[^()
 #: How a site names what is not for everybody.
 LOCK = re.compile(r"lock|premium|coin|vip|paid|password|future|price|star|🔒|🔐", re.IGNORECASE)
 PADLOCKS = set("🔒🔐")
+WORD = re.compile(r"[a-z_]+")
 CLEAN = [{"unwrap": ["a", "span"]}, "paragraphs"]
 
 
@@ -220,6 +223,8 @@ class Repairer:
         common = [part for part in memory.had if part not in ("tags", "volumes")] if memory else []
         self.had = self.memory.had if self.memory else common
         self.built: Built | None = None
+        #: Somebody decided that what looks out of place in the text of this site belongs there.
+        self.accepted = path.stem in accepted()
         #: Chapters somebody named in a report. They are read as well, whatever a trial picks.
         self.named: list[str] = []
         #: How many chapters to read.
@@ -313,7 +318,7 @@ class Repairer:
         steps: list[tuple[Any, Any]] = []
         if TITLES in self.lost(text):
             steps.append((self.lists, lambda new: self._with_titles(have, new[0])))
-        if look(read):
+        if self.junk(read):
             steps.append((self.cleaner, lambda new: self._cleaner_than(read, *new)))
         if symptom in ("low", "high"):
             steps.append((self.lists, lambda new: self._better_list(have, symptom, *new)))
@@ -336,6 +341,10 @@ class Repairer:
         done.doubts = self.look_again(done)
         return done
 
+    def junk(self, bodies: list[str]) -> list[str]:
+        """What does not belong in the text, unless somebody has decided that it does."""
+        return [] if self.accepted else look(bodies)
+
     def cleaner(self, done: Repaired, whole: dict[str, Any]) -> Iterator[tuple[dict, str]]:
         body = whole.get("chapter", {}).get("body") or {}
         if not isinstance(body.get("css"), str):
@@ -357,7 +366,7 @@ class Repairer:
     def _cleaner_than(self, before: list[str], text: str, trial: Trial) -> bool:
         after = list(self.bodies(text, trial).values())
         kept = sum(map(len, after)) > 0.6 * sum(map(len, before))
-        return kept and not look(after)
+        return kept and not self.junk(after)
 
     def _better_list(self, have: set[str], symptom: str, text: str, _: Trial) -> bool:
         """Every chapter there was and more, or the same without what is no chapter."""
@@ -391,7 +400,7 @@ class Repairer:
         if not self.memory:
             if any("earlier chapters" in doubt for doubt in self._doubts(text)):
                 return math.inf  # The newest ones only, which many sites show on every page.
-            return 0.5 if look([*self.bodies(text, trial).values()]) else 0.0
+            return 0.5 if self.junk([*self.bodies(text, trial).values()]) else 0.0
         novel = self.novel(text)
         found = {c.url: c for c in novel.chapters}
         known = self.memory.chapters
@@ -598,6 +607,8 @@ class Repairer:
         if found is None:
             return
         css, strip = found
+        if self.accepted and not self.memory:
+            strip = []  # Nothing tells what of it is there on purpose.
         chapter = whole.get("chapter", {})
         old = chapter.get("body") or {}
         how = {key: value for key, value in old.items() if key not in PLACES}
@@ -690,7 +701,7 @@ class Repairer:
             gone = {id(node) for css in taken for node in soup.select(css)}
             for css in strip:
                 nodes = soup.select(css)
-                if any(not gone & {id(near) for near in [node, *node.parents]} for node in nodes):
+                if any(_shows(node, gone) for node in nodes):
                     left.add(css)
                     gone |= {id(node) for node in nodes}
         return [css for css in strip if css in left]
@@ -756,7 +767,7 @@ class Repairer:
         short = sum(s.get("characters", 0) < READABLE for s in done.trial.sampled)
         if short:
             found.append(f"{short} of {len(done.trial.sampled)} chapters read are very short")
-        if junk := look([*self.bodies(done.text, done.trial).values()]):
+        if junk := self.junk([*self.bodies(done.text, done.trial).values()]):
             found.append("A chapter has text that is not part of the story, such as a menu")
             done.log += [f"a chapter {line}" for line in junk]
         return found
@@ -807,6 +818,14 @@ def _stripping(pipe: list, strip: list[str]) -> list:
     if isinstance(first, dict) and isinstance(first.get("strip_css"), list):
         return [{"strip_css": [*first["strip_css"], *strip]}, *pipe[1:]]
     return [{"strip_css": strip}, *pipe]
+
+
+def _shows(node: Tag, gone: set[int]) -> bool:
+    """Whether anything of *node* is left once the elements in *gone* are taken out."""
+    if gone & {id(near) for near in [node, *node.parents]}:
+        return False
+    texts = [text for text in node.find_all(string=True) if text.strip()]
+    return not texts or any(not gone & {id(near) for near in text.parents} for text in texts)
 
 
 def _titled(rows: list[Tag], items: dict[str, Any]) -> bool:
@@ -890,25 +909,91 @@ def _edit(text: str, before: dict[str, Any], after: dict[str, Any], path: tuple)
             continue
         here = _node(text, (*path, key)) if key in before else None
         inside = _node(text, path)
-        both = here is not None and isinstance(old, dict) and isinstance(new, dict)
-        if both and new and not here.flow_style:
+        both = here is not None and key in after and type(old) is type(new)
+        if both and new and isinstance(new, dict) and not here.flow_style:
             text = _edit(text, old, new, (*path, key))
-            continue
-        if here is not None and key in after and (inside.flow_style or _short(old, new, here)):
-            end = "\n" if getattr(here, "style", None) in ("|", ">") else ""
-            text = text[: here.start_mark.index] + _flow(new) + end + text[here.end_mark.index :]
+        elif both and new and old and isinstance(new, list):
+            text = _edit_list(text, old, new, (*path, key))
+        elif here is not None and key in after and (inside.flow_style or _short(old, new, here)):
+            text = _put(text, here, _flow(new, key))
         elif inside.flow_style:
-            whole = _flow(after)
-            return text[: inside.start_mark.index] + whole + text[inside.end_mark.index :]
+            return _put(text, inside, _flow(after))
         else:
             text = _swap(text, inside, key, {key: new} if key in after else None)
     return text
 
 
+def _edit_list(text: str, old: list, new: list, path: tuple) -> str:
+    """Change only the steps of a list that differ, so the comments between them stay."""
+    node = _node(text, path)
+    if node.flow_style:
+        if new[: len(old)] != old:
+            return _put(text, node, _flow(new, path[-1]))
+        end = node.value[-1].end_mark.index
+        more = "".join(f", {_flow(item, path[-1])}" for item in new[len(old) :])
+        return text[:end] + more + text[end:]
+    names = [[_named(item) for item in items] for items in (old, new)]
+    # From the end, so that the places of what comes before stay the same.
+    for what, a, b, c, d in reversed(SequenceMatcher(None, *names, autojunk=False).get_opcodes()):
+        if what != "equal":
+            text = _swap_items(text, _node(text, path), a, b, new[c:d])
+            continue
+        for at, (one, other) in enumerate(zip(old[a:b], new[c:d], strict=True), a):
+            if one == other:
+                continue
+            [(key, was)], [(_, now)] = one.items(), other.items()
+            if was and now and isinstance(was, list) and isinstance(now, list):
+                text = _edit_list(text, was, now, (*path, at, key))
+            elif was and now and isinstance(was, dict) and isinstance(now, dict):
+                text = _edit(text, was, now, (*path, at, key))
+            else:
+                text = _swap_items(text, _node(text, path), at, at + 1, [other])
+    return text
+
+
+def _named(item: Any) -> str:
+    """What makes two items of a list the same one, though its value changed."""
+    if isinstance(item, dict) and len(item) == 1:
+        return "one " + next(iter(item))
+    return json.dumps(item, sort_keys=True, default=str)
+
+
+def _swap_items(text: str, node: Any, start: int, end: int, items: list) -> str:
+    """*text* with the items from *start* to *end* of a list replaced by *items*."""
+    lines = text.rstrip("\n").splitlines(keepends=True)
+    lines[-1] = lines[-1].rstrip("\n") + "\n"
+    margin = " " * node.start_mark.column
+    block = [margin + line for line in dumped(items).splitlines(keepends=True)] if items else []
+    starts = [item.start_mark.line for item in node.value]
+    after = max(min(node.end_mark.line, len(lines)), starts[-1] + 1)
+
+    def top(at: int) -> int:
+        """The first line of an item, with the comment above it, which is about that item."""
+        line = starts[at] if at < len(starts) else after
+        while line > (starts[at - 1] + 1 if at else 0) and _idle(lines[line - 1]):
+            line -= 1
+        return line
+
+    first = starts[start] if start < end else top(start)
+    return "".join([*lines[:first], *block, *lines[top(end) if start < end else first :]])
+
+
+def _idle(line: str) -> bool:
+    return line.lstrip()[:1] in ("", "#")
+
+
+def _put(text: str, node: Any, value: str) -> str:
+    end = "\n" if getattr(node, "style", None) in ("|", ">") else ""
+    return text[: node.start_mark.index] + value + end + text[node.end_mark.index :]
+
+
 def _node(text: str, path: tuple) -> Any:
     node: Any = yaml.compose(text)
     for name in path:
-        node = next(value for key, value in node.value if key.value == str(name))
+        if isinstance(name, int):
+            node = node.value[name]
+        else:
+            node = next(value for key, value in node.value if key.value == str(name))
     return node
 
 
@@ -920,10 +1005,18 @@ def _short(old: Any, new: Any, node: Any) -> bool:
     return single and not isinstance(new, list) and (isinstance(new, str) or isinstance(old, dict))
 
 
-def _flow(value: Any) -> str:
-    if isinstance(value, str):
-        return yaml.safe_dump(value, default_style='"', allow_unicode=True, width=10_000).strip()
-    return yaml.safe_dump(value, default_flow_style=True, sort_keys=False, width=10_000).strip()
+def _flow(value: Any, key: Any = None) -> str:
+    """*value* on one line. *key* is what it belongs to: the steps of a pipe go without quotes."""
+    if isinstance(value, dict):
+        parts = [f"{_flow(k, 'pipe')}: {_flow(v, k)}" for k, v in value.items()]
+        return "{ " + ", ".join(parts) + " }" if parts else "{}"
+    if isinstance(value, list):
+        return "[" + ", ".join(_flow(item, key) for item in value) + "]"
+    if not isinstance(value, str):
+        return json.dumps(value)
+    if key == "pipe" and WORD.fullmatch(value) and yaml.safe_load(value) == value:
+        return value
+    return yaml.safe_dump(value, default_style='"', allow_unicode=True, width=10_000).strip()
 
 
 def _swap(text: str, mapping: Any, key: str, value: dict[str, Any] | None) -> str:
@@ -941,12 +1034,12 @@ def _swap(text: str, mapping: Any, key: str, value: dict[str, Any] | None) -> st
         if name != str(key):
             continue
         # A comment above the next key is about that key.
-        while end > start + 1 and lines[end - 1].lstrip()[:1] in ("", "#"):
+        while end > start + 1 and _idle(lines[end - 1]):
             end -= 1
         return "".join([*lines[:start], block, *lines[end:]])
     if key == "css":  # What a stage reads comes before what it does with it.
         return "".join([*lines[: starts[0][0]], block, *lines[starts[0][0] :]])
     end = ends[-1]
-    while end > starts[-1][0] + 1 and lines[end - 1].lstrip()[:1] in ("", "#"):
+    while end > starts[-1][0] + 1 and _idle(lines[end - 1]):
         end -= 1
     return "".join([*lines[:end], "" if margin else "\n", block, *lines[end:]])
