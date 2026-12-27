@@ -1,13 +1,15 @@
-name: Draft a source
+name: Draft or fix a source
 
-# Asking for a site is often enough to get it. The "Request a source" form adds the `new source`
-# label, and that starts this: it tries every base, and then works a spec out from the pages. Where
-# that fails it says why, and where the site is known or already asked for, it closes the issue.
-# Removing the label and adding it again tries once more. A maintainer can also start it from the
-# Actions tab with only a link.
+# Both forms start this, by the label they add. For `new source` it tries every base, and then works
+# a spec out from the pages. For `broken source` it reads the reported novel, finds out what is
+# wrong, and repairs the spec where the pages show how. Either way it ends in a pull request or in a
+# short answer that says why there is none.
 #
-# Many sites refuse the machines this runs on. That is reported as such, never as a site that cannot
-# be supported, with the command that does the same on a computer at home.
+# Removing the label and adding it again tries once more. A maintainer can also start it from the
+# Actions tab with only a link, and it finds out by itself which of the two is needed.
+#
+# Many sites refuse the machines this runs on. That is reported as such, never as a site that is
+# dead or cannot be supported, with the command that does the same on a computer at home.
 
 on:
   issues:
@@ -27,7 +29,10 @@ concurrency:
 jobs:
   draft:
     name: Read the site
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'new source'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.label.name == 'new source' ||
+      github.event.label.name == 'broken source'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -43,10 +48,12 @@ jobs:
 
       # Through the environment: the text of an issue is anybody's, and would run if it were
       # pasted into the command.
-      - name: Draft a spec
+      - name: Draft or repair the spec
+        timeout-minutes: 30
         env:
           REQUEST: ${{ inputs.url || github.event.issue.body }}
-        run: uv run python .github/scripts/draft_source.py -o "$RUNNER_TEMP/draft"
+          SCRIPT: ${{ github.event.label.name == 'new source' && 'draft_source.py' || 'fix_source.py' }}
+        run: uv run python ".github/scripts/$SCRIPT" -o "$RUNNER_TEMP/draft"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -55,8 +62,10 @@ jobs:
           retention-days: 7
 
   publish:
-    name: Open the pull request
+    name: Answer
     needs: draft
+    # Also when reading the site failed or took too long: somebody is waiting for an answer.
+    if: ${{ !cancelled() && needs.draft.result != 'skipped' }}
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -66,15 +75,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
+        continue-on-error: true # There is none when the job above failed.
         with:
           name: draft
           path: ${{ runner.temp }}/draft
 
-      - name: Publish the draft
+      - name: Open the pull request, or say why there is none
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ github.event.issue.number }}
+          LABEL: ${{ github.event.label.name || 'broken source' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          python3 .github/scripts/publish_draft.py "$RUNNER_TEMP/draft" --issue "$ISSUE"
+          python3 .github/scripts/publish_draft.py "$RUNNER_TEMP/draft" --issue "$ISSUE" --label "$LABEL"

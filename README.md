@@ -34,13 +34,13 @@ does not have to wait for a new version of the app.
 
 ## What would you like to do?
 
-| I want to…               | Do this                                                                                                                                                                                                  |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Read novels**          | Nothing. The app downloads these files by itself.                                                                                                                                                        |
-| **Report a broken site** | Fill in [this form](https://github.com/lncrawl/sources/issues/new?template=broken-source.yml) with a link to a novel that shows the problem.                                                             |
-| **Request a new site**   | Fill in [this form](https://github.com/lncrawl/sources/issues/new?template=new-source.yml) with a link to one novel. A bot tries to draft the source and opens a pull request, or says why it could not. |
-| **Do it myself**         | Use [the commands](#do-it-yourself) or [an AI tool](#with-an-ai-tool).                                                                                                                                   |
-| **Do it in the app**     | From version 4.15.0, an admin of a server can write a source in the web editor, test it, and send it here as a pull request.                                                                             |
+| I want to…               | Do this                                                                                                                                                                                                                 |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Read novels**          | Nothing. The app downloads these files by itself.                                                                                                                                                                       |
+| **Report a broken site** | Fill in [this form](https://github.com/lncrawl/sources/issues/new?template=broken-source.yml) with a link to a novel that shows the problem. A bot reads it and opens a pull request with a fix, or says what it found. |
+| **Request a new site**   | Fill in [this form](https://github.com/lncrawl/sources/issues/new?template=new-source.yml) with a link to one novel. A bot tries to draft the source and opens a pull request, or says why it could not.                |
+| **Do it myself**         | Use [the commands](#do-it-yourself) or [an AI tool](#with-an-ai-tool).                                                                                                                                                  |
+| **Do it in the app**     | From version 4.15.0, an admin of a server can write a source in the web editor, test it, and send it here as a pull request.                                                                                            |
 
 Sites with novels and sites with comics are both welcome.
 

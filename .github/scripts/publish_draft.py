@@ -1,10 +1,11 @@
-"""Open the pull request for a draft, and answer the issue that asked for it.
+"""Open the pull request for a draft or a fix, and answer the issue that asked for it.
 
-The draft comes from a job that read a website, so nothing in it is trusted: only the two files a
-draft can have are taken, and its text is only ever printed inside a code block.
+What to publish comes from a job that read a website, so nothing in it is trusted: only the files a
+source can have are taken, and its text is only ever printed inside a code block.
 
-An issue is closed only when something else covers it: the site is supported, or an older request
-asks for the same site. A site that is turned off, did not open or could not be read stays open.
+An issue is closed only when something else covers it: the site is supported, or an older issue asks
+for the same thing. A site that is turned off, did not open or could not be read stays open, and so
+does a report about a site that works from here.
 """
 
 from __future__ import annotations
@@ -23,32 +24,55 @@ from reporting import code_block, folded, plain
 ROOT = Path(__file__).resolve().parents[2]
 REPO = os.environ["GITHUB_REPOSITORY"]
 HOME = f"https://github.com/{REPO}"
+RUN = f"{HOME}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
 LINK = re.compile(r"https?://[^\s<>\"'()\[\]]+")
 
 ANSWERS = {
-    "no-link": "### 🔗 I need a link\n\nEdit the request to add the link of one novel, not the "
-    "front page of the site. Then remove the `new source` label and add it again.",
+    "no-link": "### 🔗 I need a link\n\nEdit this to add the link of one novel, not the front page "
+    "of the site. {again}",
     "known": "### ✅ {host} is already supported\n\nI am closing this, because there is nothing to "
     f"add. If the site does not work for you, [report it]({HOME}/issues/new?template="
     "broken-source.yml) with the link of a novel that shows the problem.",
-    "disabled": "### 💤 {host} is turned off\n\nIt was supported before. If it works in your "
-    "browser, say so here, and somebody can turn it on again.\n\n{why}",
-    "duplicate": "### 🔁 Already requested in #{older}\n\nI am closing this, so that **{host}** is "
-    "followed in one place. Comment here if that is wrong.",
+    "disabled": "### 💤 {host} is turned off\n\nI tried it again, and it does not work from here. "
+    "**It may at home**, because many sites refuse GitHub's machines. This turns it on again if it "
+    "does:\n\n{command}\n\n{log}",
+    "duplicate": "### 🔁 Already in #{older}\n\nI am closing this, so that **{host}** is followed "
+    "in one place. Comment here if that is wrong.",
     "unread": "### ✍️ {host} needs somebody to write it\n\nNo template fits, and I could not work "
     "it out from the pages. "
     f"[How to write one]({HOME}/blob/main/docs/adding-a-source.md), also "
     f"[with an AI tool]({HOME}#with-an-ai-tool).\n\n{{log}}",
     "unreachable": "### 🌐 GitHub could not open {host}\n\n**The site may be fine.** Many sites "
     "refuse GitHub's machines and work at home. On your own computer, this does the same job:"
-    "\n\n{command}\n\nTo try again from here, remove the `new source` label and add it again."
-    "\n\n{log}",
+    "\n\n{command}\n\n{again}\n\n{log}",
     "drafted": "### ✅ I drafted {host}\n\n{link}\n\nIt is added once somebody has checked it.",
     "partly": "### 🟡 I drafted a part of {host}\n\n{link}\n\nA template reads it, but some fields "
     "are missing. Somebody has to finish it.",
     "built": "### 🟡 I worked out a draft for {host}\n\n{link}\n\nNo template fits this site, so "
     "somebody has to check it with care.",
-    "waiting": "### ⏳ A draft for {host} is waiting already\n\n{link}",
+    "waiting": "### ⏳ A change for {host} is waiting already\n\n{link}",
+    # For a report.
+    "fixed": "### 🔧 I worked out a fix for {host}\n\n{link}\n\nIt reaches the app with the next "
+    "release, once somebody has checked it.",
+    "moved": "### 🚚 {was} moved to {host}\n\n{link}\n\nThe source works at the new address. It "
+    "reaches the app with the next release, once somebody has checked it.",
+    "back": "### ✅ {host} works again\n\n{link}\n\nIt was turned off. It comes back with the next "
+    "release, once somebody has checked it.",
+    "works": "### 🔍 {host} works from here\n\nI read **{chapters} chapters** of this novel, and "
+    "the ones I opened have text.{notes}\n\n{refused}"
+    "Update the app and try again. If it is still wrong, comment with **the link of a chapter that "
+    "is wrong** and what you see there.\n\n{log}",
+    "moved-known": "### 🚚 {host} moved to {now}\n\nThe new address is supported already. Use the "
+    "novel's link from there.\n\n{log}",
+    "no-novel": "### 🔗 Is this the page of a novel?\n\nAnother novel on **{host}** works. Edit "
+    "this to give the link of the novel itself, not of a chapter. {again}\n\n{log}",
+    "gone": "### 🔗 This page is not there\n\n**{host}** answers, but not for this link. Edit this "
+    "to give a link that opens in your browser. {again}\n\n{log}",
+    "unfixed": "### ✍️ {host} needs somebody to fix it\n\nYou are right: {problem}.{notes} I could not "
+    f"work out a change that helps. [How to fix it]({HOME}/blob/main/docs/troubleshooting.md), also "
+    f"[with an AI tool]({HOME}#with-an-ai-tool).\n\n{{log}}",
+    "crashed": "### ⚠️ I could not finish\n\nSomething went wrong on my side, not on yours. Somebody "
+    f"has to look at it: [what happened]({RUN}).",
 }
 
 BODIES = {
@@ -57,36 +81,98 @@ BODIES = {
     "partly": "**Some fields could not be read. This needs work before it is merged.**",
     "built": "**No template fits this site, so the selectors were worked out by rules.** Check the "
     "chapter list and one chapter before merging.",
+    "fixed": "**The site changed, and this change was worked out by rules.** Check the chapter list "
+    "and one chapter before merging. If other sites of the same base broke as well, fix the base "
+    "and not this one.",
+    "moved": "**The site answers at another address, and the source reads it there.** Check that it "
+    "has the same novels: somebody else may have bought the name.",
+    "back": "**This site was turned off, and reads now.** Check the chapter list and one chapter "
+    "before merging.",
 }
+SUBJECTS = {
+    "fixed": "Fix {host}",
+    "moved": "Follow {was} to {host}",
+    "back": "Turn {host} on again",
+}
+#: What a reader sees when a stage finds nothing.
+PROBLEMS = {
+    "title": "the title of the novel is not found",
+    "list": "the chapters are not found",
+    "text": "the chapters are there, but some of their text is not found",
+    "request": "the site does not answer the way this source asks",
+}
+#: The words that tell one problem of a report from another.
+SYMPTOM = re.compile(r"### What goes wrong\s+([^\n]+)")
+HOST = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)+")
 
 
 def call(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     return subprocess.run(args, cwd=ROOT, capture_output=True, text=True, check=check)
 
 
-def comment(status: str, result: dict[str, Any], **values: str) -> str:
+def comment(status: str, result: dict[str, Any], label: str, **values: str) -> str:
     """What to tell whoever asked. Short, with everything long behind a click."""
     report = str(result.get("report") or "")
     link = result.get("url")
     command = ""
     if isinstance(link, str) and LINK.fullmatch(link):
         # In single quotes, which a link cannot hold, so a shell reads no part of it as a command.
-        command = code_block(f"SOURCELIB_BROWSER=headed uv run poe draft '{link}'", "bash")
-    return ANSWERS[status].format(
+        task = "draft" if label == "new source" and status != "disabled" else "fix"
+        command = code_block(f"SOURCELIB_BROWSER=headed uv run poe {task} '{link}'", "bash")
+    notes = []
+    if left_out := number(result, "left_out"):
+        notes.append(f" It leaves out {left_out} more, which usually are locked.")
+    if result.get("search") is False:
+        notes.append(" **Search finds nothing here either**, so that needs somebody to fix it.")
+    if status == "unfixed" and named(result, "now"):
+        notes.append(" Its address leads to **{now}** now.".format(now=named(result, "now")))
+    if result.get("unreleased") is True:
+        notes.append(
+            " **A newer version of this source waits for the next release**, and may help."
+        )
+    seen = [plain(doubt) for doubt in result.get("doubts") or []][:2]
+    if status == "works" and result.get("symptom") in ("low", "high", "title", "junk") and seen:
+        notes.append("\n\n**This may be what you mean:** " + ". ".join(seen) + ".")
+    # That can explain a site that gives nothing, but not a wrong title.
+    empty = result.get("symptom") in ("", "empty", None)
+    refused = "The site may have refused your app for a while. " if empty else ""
+    text = ANSWERS[status].format(
+        refused=refused,
         host=result.get("host", ""),
+        was=named(result, "was"),
+        now=named(result, "now"),
+        chapters=number(result, "chapters"),
+        problem=PROBLEMS.get(str(result.get("stuck")), "it is not read the way it should be"),
+        notes="".join(notes),
+        again=f"Then remove the `{label}` label and add it again."
+        if status != "unreachable"
+        else f"To try again from here, remove the `{label}` label and add it again.",
         command=command,
         log=folded("What I tried", report) if report else "",
-        why=folded("Why it was turned off", report) if report else "",
         **values,
     )
+    return text.strip()
+
+
+def number(result: dict[str, Any], name: str) -> int:
+    value = result.get(name)
+    return value if isinstance(value, int) else 0
+
+
+def named(result: dict[str, Any], name: str) -> str:
+    """A second host in the result, where it is one."""
+    value = str(result.get(name) or "")
+    return value if HOST.fullmatch(value) else ""
 
 
 def describe(result: dict[str, Any], issues: list[str]) -> str:
     """The body of the pull request."""
     parts = [BODIES[result["status"]]]
+    if changes := [plain(change) for change in result.get("changes") or []][:10]:
+        parts.append("**What changed**\n\n" + "\n".join(f"- {c}" for c in changes))
     if doubts := [plain(doubt) for doubt in result.get("doubts") or []][:10]:
         parts.append("**Look at these first**\n\n" + "\n".join(f"- [ ] {d}" for d in doubts))
-    if result["status"] == "built":
+    if result["status"] != "drafted":
         host, link = result["host"], str(result.get("url"))
         if LINK.fullmatch(link):
             command = f"uv run poe read specs/{host}.yaml '{link}'"
@@ -96,56 +182,87 @@ def describe(result: dict[str, Any], issues: list[str]) -> str:
     return "\n\n".join(parts)
 
 
-def same_site(host: str, issue: str) -> list[str]:
-    """Older open requests for *host*, the oldest first."""
-    if not issue:
-        return []
+def read_issue(number: str) -> dict[str, Any]:
+    shown = call("gh", "issue", "view", number, "--repo", REPO, "--json", "title,body")
+    return json.loads(shown.stdout)
+
+
+def same_site(host: str, number: str, label: str, body: str) -> list[str]:
+    """Older open issues that ask for the same, the oldest first.
+
+    Two reports about a site may be about two faults, so they also have to name the same one.
+    """
     listed = call(
-        *("gh", "issue", "list", "--repo", REPO, "--state", "open", "--label", "new source"),
+        *("gh", "issue", "list", "--repo", REPO, "--state", "open", "--label", label),
         *("--limit", "500", "--json", "number,body"),
     )
+    symptom = SYMPTOM.findall(body)[:1]
+    if label == "broken source" and (not symptom or "Something else" in symptom[0]):
+        return []
     found = []
     for other in json.loads(listed.stdout):
-        links = [
-            link for link in LINK.findall(other["body"] or "") if urlsplit(link).path.strip("/")
-        ]
+        text = other["body"] or ""
+        links = [link for link in LINK.findall(text) if urlsplit(link).path.strip("/")]
         name = (urlsplit(links[0]).hostname or "").removeprefix("www.") if links else ""
-        if name == host and other["number"] < int(issue):
+        same = label == "new source" or SYMPTOM.findall(text)[:1] == symptom
+        if name == host and same and other["number"] < int(number):
             found.append(str(other["number"]))
     return sorted(found, key=int)
+
+
+def better_title(title: str, host: str) -> str | None:
+    """A title that names the site, where somebody left the one the form begins with."""
+    for path in (ROOT / ".github" / "ISSUE_TEMPLATE").glob("*.yml"):
+        placeholder = re.search(r'^title: "(.+)"$', path.read_text(encoding="utf-8"), re.M)
+        if placeholder and title.strip() == placeholder[1]:
+            return f"{'Fix' if 'broken' in path.stem else 'Add'} {host}"
+    return None
+
+
+def waiting(host: str) -> str | None:
+    """The open pull request of an earlier run for *host*, or its branch."""
+    listed = call(
+        *("gh", "pr", "list", "--repo", REPO, "--state", "open", "--limit", "500"),
+        *("--json", "url,headRefName"),
+    )
+    for pull in json.loads(listed.stdout):
+        if re.fullmatch(rf"(draft|fix)/{re.escape(host)}(-\d+)?", pull["headRefName"]):
+            return str(pull["url"])
+    return None
 
 
 def open_pull_request(result: dict[str, Any], files: Path, issues: list[str]) -> tuple[str, str]:
     """The answer to give, and the link that goes with it."""
     host, status = result["host"], result["status"]
-    names = [f"specs/{host}.yaml", f"fixtures/{host}/recording.json.gz"]
-    if not (files / names[0]).is_file():
+    if not (files / "specs" / f"{host}.yaml").is_file():
         raise SystemExit("the draft has no spec")
-    branch = f"draft/{host}"
+    if link := waiting(host):
+        return "waiting", link
+    # A site can break more than once, and the branch of the last time may still be there.
+    branch = (
+        f"fix/{host}-{issues[-1] if issues else '0'}" if status in SUBJECTS else f"draft/{host}"
+    )
     compare = f"[Open the pull request]({HOME}/compare/main...{branch}?expand=1)"
     if call("git", "ls-remote", "--heads", "origin", branch).stdout:
-        listed = call(
-            *("gh", "pr", "list", "--repo", REPO, "--head", branch, "--state", "open"),
-            *("--json", "url", "--jq", ".[0].url"),
-            check=False,
-        )
-        return "waiting", listed.stdout.strip() or compare
+        return "waiting", compare
 
     call("git", "switch", "-c", branch)
-    for name in names:
+    take_out(str(result.get("replaces") or ""), host)
+    for name in (f"specs/{host}.yaml", f"fixtures/{host}/recording.json.gz"):
         if (files / name).is_file():
             target = ROOT / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes((files / name).read_bytes())
             call("git", "add", "--", name)
-    call("git", "commit", "-m", f"Add {host}")
+    subject = SUBJECTS.get(status, "Add {host}").format(host=host, was=named(result, "was"))
+    call("git", "commit", "-m", subject)
     call("git", "push", "origin", branch)
     # A push made with a workflow's own token starts no other workflow. Asking for one does.
     call("gh", "workflow", "run", "validate.yml", "--repo", REPO, "--ref", branch, check=False)
 
     created = call(
         *("gh", "pr", "create", "--repo", REPO, "--base", "main", "--head", branch),
-        *("--title", f"Add {host}", "--body", describe(result, issues)),
+        *("--title", subject, "--body", describe(result, issues)),
         # What a template reads is ready for a look. The rest is not ready to merge by accident.
         *(() if status == "drafted" else ("--draft",)),
         check=False,
@@ -157,20 +274,34 @@ def open_pull_request(result: dict[str, Any], files: Path, issues: list[str]) ->
     return status, compare
 
 
+def take_out(name: str, host: str) -> None:
+    """Remove the definition that the new one replaces, at another address or in `disabled/`."""
+    old = re.fullmatch(rf"(specs|disabled)/({HOST.pattern})\.yaml", name)
+    if not old or name == f"specs/{host}.yaml" or not (ROOT / name).is_file():
+        return
+    call("git", "rm", "-q", "--", name)
+    if old[2] != host and (ROOT / "fixtures" / old[2]).is_dir():
+        call("git", "rm", "-q", "-r", "--", f"fixtures/{old[2]}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("draft", type=Path)
     parser.add_argument("--issue", default="")
+    parser.add_argument("--label", default="new source", choices=["new source", "broken source"])
     args = parser.parse_args()
 
-    result = json.loads((args.draft / "result.json").read_text(encoding="utf-8"))
+    left = args.draft / "result.json"
+    # Reading the site may have failed or taken too long, and then it left nothing.
+    result = json.loads(left.read_text("utf-8")) if left.is_file() else {"status": "crashed"}
     host, status = result.get("host", ""), result["status"]
-    if host and not re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", host):
+    if host and not HOST.fullmatch(host):
         raise SystemExit(f"not a host: {host!r}")
     if args.issue and not args.issue.isdigit():
         raise SystemExit("not an issue number")
 
-    older = same_site(host, args.issue) if host else []
+    issue = read_issue(args.issue) if args.issue else {}
+    older = same_site(host, args.issue, args.label, issue["body"] or "") if host and issue else []
     values = {}
     if status in BODIES:
         issues = [*older, args.issue] if args.issue else []
@@ -178,12 +309,15 @@ def main() -> None:
     elif older and status != "known":
         status, values["older"] = "duplicate", older[0]
 
-    text = comment(status, result, **values)
+    text = comment(status, result, args.label, **values)
     print(text)
-    if args.issue:
-        call("gh", "issue", "comment", args.issue, "--repo", REPO, "--body", text)
-        if status in ("known", "duplicate"):
-            call("gh", "issue", "close", args.issue, "--repo", REPO, "--reason", "not planned")
+    if not args.issue:
+        return
+    if host and (title := better_title(issue["title"], named(result, "was") or host)):
+        call("gh", "issue", "edit", args.issue, "--repo", REPO, "--title", title)
+    call("gh", "issue", "comment", args.issue, "--repo", REPO, "--body", text)
+    if status in ("known", "duplicate"):
+        call("gh", "issue", "close", args.issue, "--repo", REPO, "--reason", "not planned")
 
 
 if __name__ == "__main__":

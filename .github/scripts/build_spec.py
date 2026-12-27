@@ -16,6 +16,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 from urllib.parse import parse_qsl, urljoin, urlsplit
 
 import yaml
@@ -154,8 +155,14 @@ def build(url: str, fetcher: Fetcher, root: Path) -> Built:
 # --- The chapter list ---------------------------------------------------------------------------
 
 
-def chapter_lists(soup: BeautifulSoup, base: str) -> list[Links]:
-    """Groups of links that could be the chapters, the likeliest first."""
+def chapter_lists(
+    soup: BeautifulSoup, base: str, kinds: frozenset[str] = frozenset()
+) -> list[Links]:
+    """Groups of links that could be the chapters, the likeliest first.
+
+    *kinds* are the kinds of address the chapters of this site are known to have. Where a group has
+    one of them, the groups that do not are left out.
+    """
     home = normalise_host(base)
     groups: dict[str, dict[str, str]] = {}
     for anchor in soup.select("a[href]"):
@@ -163,7 +170,9 @@ def chapter_lists(soup: BeautifulSoup, base: str) -> list[Links]:
         if not url:
             continue
         title = text_of(anchor)
-        names = {"a", selector_for(anchor)}
+        names = {"a", own := selector_for(anchor)}
+        if "." in own:
+            groups.setdefault(f"{own}[href]", {}).setdefault(url, title)
         for parent in list(anchor.parents)[:7]:
             if parent.name in ("body", "html", "[document]"):
                 break
@@ -172,14 +181,19 @@ def chapter_lists(soup: BeautifulSoup, base: str) -> list[Links]:
                     group = groups.setdefault(f"{selector_for(parent)} {name}[href]", {})
                     group.setdefault(url, title)
 
+    if any(kind(url, base) in kinds for group in groups.values() for url in group):
+        groups = {s: g for s, g in groups.items() if _mostly(kinds, g, base)}
+
     alike: dict[frozenset[str], list[Links]] = {}
     for selector, group in groups.items():
         # The groups that hold the same chapters are one list, with more or fewer other links.
         common = Counter(shape(url) for url in group).most_common(1)[0][0]
         key = frozenset(url for url in group if shape(url) == common)
-        if len(key) > 1 and normalise_host(next(iter(key))) == home:
+        # A blog that moved may still link to its old address, so a known kind counts as well.
+        first = next(iter(key))
+        if len(key) > 1 and (normalise_host(first) == home or kind(first, base) in kinds):
             links = Links(selector, [(title, url) for url, title in group.items()])
-            alike.setdefault(key, []).append(_weigh(links, base))
+            alike.setdefault(key, []).append(weigh(links, base))
 
     # Grouping went by the nearest elements. The selector itself may find more, so ask it.
     found = []
@@ -187,6 +201,7 @@ def chapter_lists(soup: BeautifulSoup, base: str) -> list[Links]:
     for same in lists[: TRIES + SHOWN]:
         asked = [_ask(soup, links, base) for links in sorted(same, key=_tidiness)[:3]]
         if best := min((links for links in asked if links), key=_tidiness, default=None):
+            best = _only(soup, best, base, kinds)
             found.append(_open_to_all(soup, best, base))
     return sorted(found, key=lambda links: -links.score)
 
@@ -197,7 +212,36 @@ def _ask(soup: BeautifulSoup, links: Links, base: str) -> Links | None:
     rows = _rows(soup, selector, base)
     if len(rows) < 2:
         return None
-    return _weigh(Links(selector, rows, repeats), base)
+    return weigh(Links(selector, rows, repeats), base)
+
+
+def _mostly(kinds: frozenset[str], group: dict[str, str], base: str) -> bool:
+    return sum(kind(url, base) in kinds for url in group) > len(group) / 2
+
+
+def _only(soup: BeautifulSoup, links: Links, base: str, kinds: frozenset[str]) -> Links:
+    """*links* without a button that leads nowhere, and without what is known to be no chapter."""
+    selector = links.selector
+    hrefs = [str(anchor["href"]).strip().lower() for anchor in soup.select(selector)]
+    for start in ("#", "javascript:"):
+        if any(href.startswith(start) for href in hrefs):
+            selector += f":not([href^='{start}'])"
+    known = {url for _, url in links.rows if kind(url, base) in kinds}
+    if known and len(known) < len(links.rows):
+        # What only the chapters have in their address: a folder such as `/chapter/`, or the site
+        # itself. A folder with the name of this novel would find nothing for the next one.
+        mine = urlsplit(base).path.split("/")
+        folders = urlsplit(next(iter(known))).path.split("/")[:-1]
+        parts = [f"/{f}/" for f in folders if re.fullmatch(r"[a-z-]{2,}", f) and f not in mine]
+        for part in (*parts, f"//{urlsplit(base).netloc}/"):
+            narrower = f"{selector}[href*='{part}']"
+            left = {url for _, url in _rows(soup, narrower, base)}
+            if known <= left and len(left) < len(links.rows):
+                selector = narrower
+                break
+    if selector == links.selector:
+        return links
+    return weigh(Links(selector, _rows(soup, selector, base), links.repeats), base)
 
 
 def _address(anchor: Tag, base: str) -> str:
@@ -213,7 +257,9 @@ def _once_each(
     repeats = _count(soup, selector, base) - len(rows)
     if not repeats:
         return selector, 0
-    around, own = selector.rsplit(" ", 1)
+    around, _, own = selector.rpartition(" ")
+    if not around:
+        return selector, repeats
     wanted = {url for _, url in rows}
     for narrower in (
         f"{around} td:first-of-type {own}",
@@ -237,14 +283,16 @@ def _open_to_all(soup: BeautifulSoup, links: Links, base: str) -> Links:
         names = {f".{c}" for c in row.get("class") or [] if LOCKED.search(c)}
         for child in row.find_all(True):
             names |= {f":has(.{c})" for c in child.get("class") or [] if LOCKED.search(c)}
+            if re.fullmatch(r"locked|premium", alt := str(child.get("alt")), re.IGNORECASE):
+                names.add(f":has([alt='{alt}'])")
         marks.update(names)
     for mark, count in marks.most_common():
-        name = re.sub(r"^:has\(\.|^\.|\)$", "", mark)
+        name = re.sub(r"^:has\((?:\.|\[alt=')|^\.|(?:'\])?\)$", "", mark)
         if count < len(rows) - 1 and PLAIN.fullmatch(f"a.{name}"):
             selector = f"{links.selector}:not({mark})"
             left = _rows(soup, selector, base)
             if len(left) > 1:
-                return _weigh(Links(selector, left, links.repeats, locked=count), base)
+                return weigh(Links(selector, left, links.repeats, locked=count), base)
     return links
 
 
@@ -253,7 +301,7 @@ def _count(soup: BeautifulSoup, selector: str, base: str) -> int:
 
 
 def _tidiness(links: Links) -> tuple[int, bool, bool, int]:
-    named = re.search(r"[#.]", links.selector.split(" ")[0]) is not None
+    named = re.search(r"[#.]", re.sub(r"\[[^]]*\]", "", links.selector)) is not None
     return (
         len(links.rows) + links.repeats,
         not named,
@@ -282,11 +330,20 @@ def shape(url: str) -> str:
     """The kind of address: `/book/12/chapter-7-the-end` and `/book/12/chapter-8` are one kind."""
     parts = urlsplit(url)
     folders = [re.sub(r"\d+", "9", part) for part in parts.path.strip("/").split("/")]
-    last = folders.pop() if folders else ""
-    start = re.match(r"[^\d]*?(?=9)", last)
-    folders.append(f"{start.group()}9" if start else "*")
+    # What follows the number is the name of the chapter, and is different for each.
+    folders = [re.sub(r"^([^9]*9).*", r"\1", part) for part in folders]
+    if folders and "9" not in folders[-1]:
+        folders[-1] = "*"
     query = "&".join(sorted(name for name, _ in parse_qsl(parts.query)))
     return "/".join(folders) + (f"?{query}" if query else "")
+
+
+def kind(url: str, novel: str) -> str:
+    """The shape of a chapter's address, with nothing in it that names the novel."""
+    names = {part for part in urlsplit(novel).path.split("/") if part}
+    parts = urlsplit(url)
+    path = "/".join("@" if part in names else part for part in parts.path.split("/"))
+    return shape(parts._replace(path=path).geturl())
 
 
 def _numbers(rows: list[tuple[str, str]]) -> tuple[list[int], bool]:
@@ -303,7 +360,7 @@ def _numbers(rows: list[tuple[str, str]]) -> tuple[list[int], bool]:
     return [int(found.group()) for found in ends if found], False
 
 
-def _weigh(links: Links, base: str) -> Links:
+def weigh(links: Links, base: str) -> Links:
     kinds = Counter(shape(url) for _, url in links.rows)
     # A chapter without a number in its address, such as a prologue, is not another kind of page.
     folder = Counter(urlsplit(url).path.rsplit("/", 1)[0] for _, url in links.rows)
@@ -364,13 +421,25 @@ def chapter_body(links: Links, fetcher: Fetcher, result: Built) -> tuple[str, li
             and (len(nodes) > 1 or len(rows) == 1)
         ):
             hidden = [s for s in HIDDEN if any(node.select(s) for node in nodes)]
-            return selector, hidden + _extras(nodes)
+            return selector, hidden + extras(nodes)
     return None
 
 
 def unique(soup: BeautifulSoup, node: Tag) -> str | None:
     """A selector that finds *node* first, using the elements around it where its own is not enough."""
     selector = selector_for(node)
+    if not (re.search(r"[#.]", selector) and soup.select_one(selector) is node):
+        # Page builders give an element many names, and often only one of them is its own.
+        for name in node.get("class") or []:
+            own = f"{node.name}.{name}"
+            usable = PLAIN.fullmatch(own) and not re.search(r"\d{3}|[-_][0-9a-f]{6,}", name)
+            if usable and len(soup.select(own)) == 1:
+                return own
+        outer = node.parent
+        if outer is not None and outer.name not in ("body", "html", "[document]"):
+            around = unique(soup, outer) if re.search(r"[#.]", selector_for(outer)) else None
+            if around and soup.select_one(f"{around} > {selector}") is node:
+                return f"{around} > {selector}"
     for parent in [None, *node.parents]:
         if parent is not None:
             if parent.name in ("html", "[document]"):
@@ -384,7 +453,7 @@ def unique(soup: BeautifulSoup, node: Tag) -> str | None:
     return None
 
 
-def _extras(nodes: list[Tag]) -> list[str]:
+def extras(nodes: list[Tag]) -> list[str]:
     """Blocks inside the text that hold controls, are mostly links, or say the same every time."""
     seen: dict[str, list[Tag]] = {}
     for node in nodes:
@@ -426,7 +495,7 @@ def _verdict(child: Tag) -> str:
 
 def write(origin: str, soup: BeautifulSoup, links: Links, body: str, strip: list[str]) -> str:
     title: dict[str, object] = {}
-    if dated := _dates(soup, links.selector):
+    if dated := dates_in(soup, links.selector):
         title = {"pipe": [{"strip_css": dated}, "text", "trim"]}
     toc: dict[str, object] = {"request": {"page": "novel"}}
     items: dict[str, object] = {
@@ -440,13 +509,33 @@ def write(origin: str, soup: BeautifulSoup, links: Links, body: str, strip: list
     if strip:
         text["pipe"] = [{"strip_css": strip}, {"unwrap": ["a", "span"]}, "paragraphs"]
     spec: dict[str, object] = {"spec": 1, "base_url": f"{origin}/"}
-    if heading := _heading(soup):
+    if heading := novel_heading(soup):
         spec["novel"] = {"title": {"css": heading}}
     spec |= {"toc": toc, "chapter": {"body": text}}
-    return yaml.safe_dump(spec, sort_keys=False, allow_unicode=True, width=100)
+    return dumped(spec)
 
 
-def _heading(soup: BeautifulSoup) -> str | None:
+def dumped(spec: dict[str, Any]) -> str:
+    """A spec as text, with short lists and mappings on one line."""
+    text = yaml.safe_dump(spec, sort_keys=False, allow_unicode=True, default_flow_style=None)
+    node = yaml.compose(text)
+    _spread(node)
+    node.flow_style = False
+    return yaml.serialize(node, Dumper=yaml.SafeDumper, allow_unicode=True, width=10_000)
+
+
+def _spread(node: yaml.Node) -> int:
+    """Give what is too long for one line a line for each part. Returns the length of *node*."""
+    if isinstance(node, yaml.ScalarNode):
+        return len(node.value) + 2
+    parts = [part for pair in node.value for part in pair] if node.id == "mapping" else node.value
+    length = sum([_spread(part) for part in parts])
+    if length > 80:
+        node.flow_style = False
+    return length
+
+
+def novel_heading(soup: BeautifulSoup) -> str | None:
     """The heading with the novel's name: the longest one the page's title also has."""
     page = text_of(soup.title) if soup.title else ""
     site = soup.select_one("meta[property='og:site_name']")
@@ -469,7 +558,7 @@ def _links_around(heading: Tag) -> list[Tag]:
     return [*heading.find_all("a", href=True), *heading.find_parents("a", href=True)]
 
 
-def _dates(soup: BeautifulSoup, selector: str) -> list[str]:
+def dates_in(soup: BeautifulSoup, selector: str) -> list[str]:
     """Parts of a row that hold the day it was published."""
     rows = soup.select(selector)
     found: Counter[str] = Counter()
@@ -510,20 +599,31 @@ def doubts(soup: BeautifulSoup, base: str, links: Links) -> list[str]:
         larger = [n for n in stated if count < n < 20_000]
         if larger:
             found.append(f"The page says {min(larger)} chapters, but the list has {count}")
-    if _heading(soup) is None:
+    if novel_heading(soup) is None:
         found.append("No heading holds the novel's name, so the title may be wrong")
-    anchors = soup.select(links.selector)
+    anchors = soup.select(links.selector) if links.selector else []
     if sum(" ".join(a.get_text().split()) != text_of(a) for a in anchors) > len(anchors) / 2:
         found.append("The chapter titles may have a number or a label stuck to them")
     if links.repeats:
         found.append(f"{links.repeats} chapters are in the list twice")
+    if (low := _lowest(links)) > 2:
+        found.append(f"The lowest chapter number is {low}, so earlier chapters may be missing")
     if links.titled:
         low, high = min(links.numbers), max(links.numbers)
-        if low > 2:
-            found.append(f"The lowest chapter number is {low}, so earlier chapters may be missing")
         if high - low + 1 - links.locked > 1.3 * len(links.rows) + 3:
             found.append(f"The numbers go up to {high}, but there are {len(links.rows)} chapters")
     return found
+
+
+def _lowest(links: Links) -> int:
+    """The lowest number of a chapter, by the titles or by addresses such as `/chapter-101`."""
+    lowest = min(links.numbers) if links.titled else 0
+    found = [re.search(r"/ch(?:ap(?:ter)?)?[-_/]?(\d{1,5})(?!\d)", url) for _, url in links.rows]
+    numbers = {int(match[1]) for match in found if match}
+    # A run without gaps. Other numbers in an address only tell the pages of a site apart.
+    if len(numbers) > 0.8 * len(links.rows) and max(numbers) - min(numbers) < 1.2 * len(numbers):
+        lowest = max(lowest, min(numbers))
+    return lowest
 
 
 def chapter_doubts(
