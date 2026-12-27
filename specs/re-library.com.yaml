@@ -5,21 +5,6 @@ base_url: https://re-library.com/
 novel:
   title: { css: "h1.entry-title" }
 
-toc:
-  items:
-    # Each volume is a collapsed list of its own. The rest of the page links to genres and to an
-    # early-access shop.
-    css: ".entry-content ul.rl-subpages a"
-    # A chapter still behind the early-access password is listed with the date it opens.
-    require: [title]
-    fields:
-      title: { pipe: [trim, collapse_spaces, { reject: { pattern: "\\(Unlocks on " } }] }
-
-  # The numbers start over in many volumes.
-  volumes:
-    css: ".entry-content .su-spoiler:has(ul.rl-subpages) > .su-spoiler-title"
-    fields:
-      title: {}
 
 chapter:
   body:
