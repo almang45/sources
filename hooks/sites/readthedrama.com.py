@@ -28,6 +28,8 @@ PIECE = re.compile(r'self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)', re.DOTA
 ROW = re.compile(rb"(?:^|(?<=[\n\]}\"]))[0-9a-f]+:T([0-9a-f]+),")
 ADDRESS = re.compile(r"/novels/([^/?#]+)/chapters/([^/?#]+)")
 SPACES = re.compile("[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000\ufeff]")
+#: Far more than the text of a chapter, and far less than a small page can inflate to.
+MOST_BYTES = 16 << 20
 
 
 def _unscramble(data: bytes, slug: str, number: str) -> bytes:
@@ -51,10 +53,16 @@ def chapter_body(value: Any, document: Any, ctx: Any) -> str:
     stream = "".join(json.loads(piece) for piece in PIECE.findall(document.text)).encode()
     texts = [stream[row.end() : row.end() + int(row.group(1), 16)] for row in ROW.finditer(stream)]
     for text in sorted(texts, key=len, reverse=True):
+        inflater = zlib.decompressobj()
         try:
-            plain = zlib.decompress(_unscramble(base64.b64decode(text), *address.groups()))
+            scrambled = _unscramble(base64.b64decode(text), *address.groups())
+            plain = inflater.decompress(scrambled, MOST_BYTES)
         except (binascii.Error, ValueError, zlib.error):
             continue
+        if inflater.unconsumed_tail:
+            raise ValueError(f"the chapter inflates past {MOST_BYTES >> 20} MiB")
+        if not inflater.eof:
+            continue  # a stream that ends early is not the chapter
         parts = SPACES.sub(" ", plain.decode(errors="ignore")).split("\n\n")
         return "".join(
             f"<p>{html.escape(part.strip(), quote=False)}</p>" for part in parts if part.strip()

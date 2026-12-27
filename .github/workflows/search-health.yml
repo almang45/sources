@@ -39,9 +39,13 @@ jobs:
 
       - run: uv sync
 
+      # Through the environment, so that what was typed is only ever split into words.
       - name: Check
+        env:
+          HOSTS: ${{ inputs.hosts }}
         run: |
-          uv run python .github/scripts/search_health.py ${{ inputs.hosts }} \
+          read -r -a hosts <<< "$HOSTS"
+          uv run python .github/scripts/search_health.py "${hosts[@]}" \
             --output search-health.json
 
       - uses: actions/upload-artifact@v7

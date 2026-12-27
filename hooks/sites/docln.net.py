@@ -23,6 +23,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+from html import escape
 from typing import Any
 
 PROTECTED = "#chapter-c-protected"
@@ -68,6 +69,8 @@ def _chunk(payload: str, scheme: str, key: bytes) -> str:
 def _inline_notes(text: str, node: Any) -> str:
     def swap(found: re.Match[str]) -> str:
         content = node.select_one(f"#note{found.group(1)} .note-content")
-        return f" ({content.get_text(' ', strip=True)})" if content else ""
+        # Uploaders write the notes. The page holds them escaped, and they go into markup here, so
+        # they are escaped again or a `<` the site showed as text would become a tag.
+        return f" ({escape(content.get_text(' ', strip=True), quote=False)})" if content else ""
 
     return NOTE.sub(swap, text)

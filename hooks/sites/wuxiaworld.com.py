@@ -7,8 +7,9 @@ the username says what may be done with it:
     Bearer key      also unlock chapters, with Cultivation Keys
     Bearer karma    also unlock chapters, with karma
 
-Unlocking has no limit, and a login saved in the app is used for every user's downloads. Advance
-chapters are listed as far as an active sponsorship opens them, and are never unlocked.
+Unlocking has no limit. The app uses a login only for the downloads of the user who saved it, from
+4.15.4 on; before that one login was used for every user's downloads. Advance chapters are listed
+as far as an active sponsorship opens them, and are never unlocked.
 
 A locked chapter fails instead of being saved as the page's teaser, which is also what an expired
 token leads to.

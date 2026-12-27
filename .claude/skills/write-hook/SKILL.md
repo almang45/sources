@@ -37,6 +37,11 @@ instead of writing another copy.
 
 **A hook must not import from `hooks/sites/`.** The loader refuses it, and so does CI.
 
+**A hook imports only what `HOOK_IMPORTS` in `.github/scripts/check_layout.py` lists**: text, codecs, parsing,
+`bs4`, `Crypto`, parts of `sourcelib`, and other hooks. Every installed app runs a hook, so it never opens a file,
+starts a program or makes a client of its own: a request goes through `ctx.session`. `poe layout` also refuses
+`eval`, `exec`, `open` and dunder attributes. A module the list lacks is added to it in the same pull request.
+
 If a base needs the hook, put it in `hooks/shared/` and bind it in the base.
 
 ## 3. Write it

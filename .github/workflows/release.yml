@@ -2,13 +2,17 @@ name: Release
 
 # Tags main and publishes it. The tag is made with this workflow's own token, and GitHub starts no
 # other workflow from that, so publish.yml is started by name.
+#
+# The version is the last release's, with the chosen part raised and the parts after it zeroed.
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: "Version to release, such as 0.0.6"
+      bump:
+        description: Which part of the version goes up
         required: true
-        type: string
+        type: choice
+        options: [patch, minor, major]
+        default: patch
 
 permissions:
   contents: write
@@ -23,27 +27,33 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: v${{ inputs.version }}
+      BUMP: ${{ inputs.bump }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
 
-      - name: Check the version
+      # `sort -V` and `tail` read every tag, so no part of the pipe stops early and fails it.
+      - name: Work out the version
         run: |
-          if ! printf '%s' "$TAG" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "::error::$TAG is not a version. Write it as 0.0.6, without the v."
-            exit 1
-          fi
-          if git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
-            echo "::error::$TAG already exists."
-            exit 1
-          fi
+          last=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          IFS=. read -r major minor patch <<< "${last#v}"
+          major=${major:-0} minor=${minor:-0} patch=${patch:-0}
+          case "$BUMP" in
+            major) major=$((major + 1)) minor=0 patch=0 ;;
+            minor) minor=$((minor + 1)) patch=0 ;;
+            patch) patch=$((patch + 1)) ;;
+            *) echo "::error::Choose major, minor or patch."; exit 1 ;;
+          esac
+          echo "TAG=v$major.$minor.$patch" >> "$GITHUB_ENV"
+          echo "The last release is ${last:-none}, so this one is v$major.$minor.$patch"
 
+      # No cache. Jobs that read pages anybody can write fill it: the link in an issue, or a lapsed
+      # domain in the nightly sweep. This job can tag and publish, so it installs from nothing.
       - uses: astral-sh/setup-uv@v7
         with:
-          enable-cache: true
+          enable-cache: false
       - run: uv sync
       - run: uv run poe all
 

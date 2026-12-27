@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import re
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 from sourcelib.core.document import Document
 
@@ -90,7 +90,10 @@ def toc_volumes(value: Any, document: Any, ctx: Any) -> list[dict[str, str]]:
 
 def chapter_request(target: Any, ctx: Any) -> Document:
     token = _token(ctx)
-    headers = {"cookie": f"token={token}"} if token else {}
+    # The token is the account itself, so it goes to the site alone, whatever host a row names.
+    host = (urlsplit(str(target)).hostname or "").lower()
+    ours = host == "uaa.com" or host.endswith(".uaa.com")
+    headers = {"cookie": f"token={token}"} if token and ours else {}
     response = ctx.session.fetch("GET", str(target), headers=headers)
     return Document.from_html(response.text, url=response.url, headers=response.headers)
 

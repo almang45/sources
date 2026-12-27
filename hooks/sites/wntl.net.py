@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+from html import escape
 from typing import Any
 
 
@@ -37,5 +38,6 @@ def novel_tags(value: Any, document: Any, ctx: Any) -> list[str]:
 
 
 def novel_synopsis(value: Any, document: Any, ctx: Any) -> str:
+    # Plain text in the answer, and markup once it is in paragraphs.
     lines = (_novel(document, ctx).get("description") or "").splitlines()
-    return "".join(f"<p>{line}</p>" for line in lines if line.strip())
+    return "".join(f"<p>{escape(line, quote=False)}</p>" for line in lines if line.strip())

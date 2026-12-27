@@ -121,6 +121,9 @@ class Case:
             return self.result("gone")
         refused = [link for link, error in self.site.failed.items() if turned_away(error)]
         if (moved := normalise_host(page.url)) != self.host:
+            if not self.site_moved(moved):
+                self.log.append(f"{self.url} leads to {page.url}, but the site has not moved")
+                return self.result("gone")
             return self.moved(moved, page)
         if refused and (trial.error or trial.chapters):
             for link in refused[:3]:
@@ -224,6 +227,26 @@ class Case:
             before, after = len(self.memory.chapters), done.trial.chapters
             if after < before:
                 done.doubts.insert(0, f"It had {before} chapters when it was recorded, not {after}")
+
+    def site_moved(self, host: str) -> bool:
+        """Whether the site itself leads to *host*, and not only the link in the report.
+
+        Anybody writes that link, and on a site with a page that sends readers on to other sites it
+        can lead anywhere. Where the definition's own address and its recorded novel lead is up to
+        the site, so a move is only believed from one of those.
+        """
+        own = [str(parse_yaml(self.text).get("base_url") or "")]
+        if self.memory:
+            own.append(self.memory.url)
+        for url in filter(None, own):
+            try:
+                landed = self.site.fetch("GET", url)
+            except Exception as error:
+                self.log += describe_failure(error, url)
+                continue
+            if normalise_host(landed.url) == host:
+                return True
+        return False
 
     def moved(self, host: str, page: Fetched) -> dict[str, Any]:
         """The site answers at another address."""
