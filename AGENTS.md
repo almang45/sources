@@ -47,6 +47,7 @@ Setup is `uv sync`, with [uv](https://docs.astral.sh/uv/). `uv run poe` lists ev
 
 ```bash
 uv run poe new <novel-url>                          # try every base, and save a spec if one fits
+uv run poe draft <novel-url>                        # what the bot does: `new`, else work a spec out by rules
 uv run poe explain <novel-url>                      # describe a page: what repeats, which scripts hold data
 uv run poe text <chapter-url>                       # find the element that holds a chapter's text
 uv run sourcelib spec check specs/<host>.yaml       # check one file, in a second

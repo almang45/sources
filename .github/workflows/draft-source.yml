@@ -1,8 +1,13 @@
 name: Draft a source
 
-# Asking for a site is enough to get it, where a base here already reads it: the "Request a source"
-# form adds the `new source` label, and that starts this. Removing the label and adding it again
-# tries once more. A maintainer can also start it from the Actions tab with only a link.
+# Asking for a site is often enough to get it. The "Request a source" form adds the `new source`
+# label, and that starts this: it tries every base, and then works a spec out from the pages. Where
+# that fails it says why, and where the site is known or already asked for, it closes the issue.
+# Removing the label and adding it again tries once more. A maintainer can also start it from the
+# Actions tab with only a link.
+#
+# Many sites refuse the machines this runs on. That is reported as such, never as a site that cannot
+# be supported, with the command that does the same on a computer at home.
 
 on:
   issues:
@@ -38,7 +43,7 @@ jobs:
 
       # Through the environment: the text of an issue is anybody's, and would run if it were
       # pasted into the command.
-      - name: Try every base
+      - name: Draft a spec
         env:
           REQUEST: ${{ inputs.url || github.event.issue.body }}
         run: uv run python .github/scripts/draft_source.py -o "$RUNNER_TEMP/draft"
