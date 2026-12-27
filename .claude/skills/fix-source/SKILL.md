@@ -21,6 +21,9 @@ Use the address from the report. Without one, take the address that was recorded
 python3 -c "import gzip,json,sys; print(json.load(gzip.open(sys.argv[1]))['url'])" fixtures/<host>/recording.json.gz
 ```
 
+`uv run poe fix <novel-url>` does the bot's work: it says what is wrong, and changes the spec if the pages
+show how. Read `git diff`, and check it like your own work: it can pick a list that is only close to the right one.
+
 If both look right, try one more novel. A fault on a single novel is usually a second layout.
 
 ## 2. Decide what kind of fault it is

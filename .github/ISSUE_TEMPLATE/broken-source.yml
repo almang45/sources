@@ -1,20 +1,13 @@
 name: Report a broken source
 description: A site that used to work, or works incorrectly
-title: "Fix <host>"
+title: "Broken source"
 labels: ["broken source"]
 body:
-  - type: input
-    id: host
-    attributes:
-      label: Host
-      placeholder: example.com
-    validations:
-      required: true
-
   - type: input
     id: novel_url
     attributes:
       label: A novel URL that shows the problem
+      description: The page of the novel, not of a chapter. A bot reads it, and names this report after the site.
       placeholder: https://example.com/novel/some-book
     validations:
       required: true
@@ -40,8 +33,8 @@ body:
     attributes:
       label: Detail
       description: >
-        If the count is wrong, say what it reported and what you expected. If chapters are
-        wrong, name one chapter. Paste any error message in full.
+        If the count is wrong, say what it reported and what you expected. If a chapter is
+        wrong, paste its link. Paste any error message in full.
     validations:
       required: true
 

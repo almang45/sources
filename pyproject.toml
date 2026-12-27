@@ -60,6 +60,7 @@ resolve = { cmd = "sourcelib spec resolve", help = "Print one spec with its ance
 try = { cmd = "sourcelib run try", help = "Run a spec against a live URL. Takes a path and a novel URL" }
 text = { cmd = "python .github/scripts/find_text.py", help = "Find the element that holds the text of a chapter. Takes a chapter URL" }
 draft = { cmd = "python .github/scripts/draft_source.py", help = "Do what the bot does for a request: try every base, else work the spec out. Takes a novel URL" }
+fix = { cmd = "python .github/scripts/fix_source.py", help = "Do what the bot does for a report: read the novel, and repair the spec if the site changed. Takes a novel URL" }
 read = { cmd = "python .github/scripts/read_novel.py", help = "Print the chapter list and how chapters start and end. Takes a path and a novel URL" }
 search = { cmd = "sourcelib run search", help = "Run a spec's search stage. Takes a path and a query" }
 record = { cmd = "sourcelib run record", help = "Save a site's responses as a fixture. Takes a path and a novel URL" }

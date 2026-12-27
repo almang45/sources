@@ -25,5 +25,5 @@ def folded(summary: str, text: str) -> str:
 
 def plain(text: str) -> str:
     """One line without anything markdown acts on: no link, mention, image or HTML."""
-    text = re.sub(r"[^\w ,.'()%-]", "", str(text)).replace("_", " ")
+    text = re.sub(r"[^\w ,.'()/%-]", "", str(text)).replace("_", " ")
     return re.sub(r"\.(?=\S)", " ", text)[:200]

@@ -1,6 +1,6 @@
 """Draft a definition from a link somebody sent.
 
-`poe draft <url>` does this on your own computer, and the "Draft a source" workflow does it for a
+`poe draft <url>` does this on your own computer, and the "Draft or fix a source" workflow does it for a
 request. The workflow runs this without any permission to write to the repository. What it leaves in
 the output folder is read by `publish_draft.py`, in a job that never touches the site.
 
@@ -38,6 +38,10 @@ ROOT = Path(__file__).resolve().parents[2]
 TIME_LIMIT = 900
 #: Seconds to wait before asking again, for a failure that may pass by itself.
 WAITS = (15, 60)
+#: How many pages are asked for again. A site that is down would use up the time for the rest.
+PATIENCE = 5
+#: The results that come with a definition.
+MADE = ("drafted", "partly", "built", "fixed", "moved", "back")
 BUSY = {429, 500, 502, 503, 504}
 
 
@@ -59,14 +63,16 @@ class PatientFetcher:
 
     def __init__(self, inner: ScraperFetcher) -> None:
         self.inner = inner
+        self.left = PATIENCE
 
     def fetch(self, method: str, url: str, **options: Any) -> Fetched:
-        for wait in WAITS:
+        for number, wait in enumerate(WAITS):
             try:
                 return self.inner.fetch(method, url, **options)
             except Exception as error:
-                if not may_pass(error):
+                if not may_pass(error) or self.left <= 0:
                     raise
+                self.left -= number == 0
                 print(f"{url} did not answer, trying again in {wait} seconds", file=sys.stderr)
                 time.sleep(wait)
         return self.inner.fetch(method, url, **options)
@@ -75,10 +81,14 @@ class PatientFetcher:
         return self.inner.render(url, wait_for=wait_for)
 
 
-def link_in(text: str) -> str | None:
-    """The first link to a page. A home page is often given with it, and is not a novel."""
+def links_in(text: str) -> list[str]:
+    """Every link to a page. A home page is often given with a novel, and is none."""
     links = re.findall(r"https?://[^\s<>\"'()\[\]]+", text)
-    return next((link for link in links if urlsplit(link).path.strip("/")), None)
+    return [link for link in links if urlsplit(link).path.strip("/")]
+
+
+def link_in(text: str) -> str | None:
+    return next(iter(links_in(text)), None)
 
 
 def run(*args: str) -> tuple[bool, str]:
@@ -153,6 +163,31 @@ def from_rules(url: str, host: str, built: Built, report: str) -> dict[str, Any]
     return {"status": "unread", "host": host, "report": f"{report}\n\n{found}\n\n{log}"}
 
 
+def finish(result: dict[str, Any], url: str | None, output: Path | None) -> None:
+    """Print the result, or leave it with its files in *output* for the job that publishes it."""
+    host = result.get("host")
+    made = result["status"] in MADE
+    if output is None:
+        print(result.get("report", ""))
+        for change in result.get("changes", []):
+            print(f"changed: {change}")
+        for doubt in result.get("doubts", []):
+            print(f"look: {doubt}")
+        print(f"\n{result['status']}{f': specs/{host}.yaml' if made else ''}")
+        raise SystemExit(not made and result["status"] != "works")
+
+    output.mkdir(parents=True, exist_ok=True)
+    for name in (f"specs/{host}.yaml", f"fixtures/{host}/recording.json.gz"):
+        source = ROOT / name
+        if made and source.exists():
+            target = output / "files" / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(source.read_bytes())
+    text = json.dumps({**result, "url": url}, ensure_ascii=False, indent=2)
+    (output / "result.json").write_text(text, encoding="utf-8")
+    print(text)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.partition("\n")[0])
     parser.add_argument("url", nargs="?", help="A novel on the site. Else the text in $REQUEST")
@@ -163,24 +198,11 @@ def main() -> None:
 
     url = link_in(options.url or os.environ.get("REQUEST", ""))
     result = draft(url) if url else {"status": "no-link"}
-    host = result.get("host")
-    if options.output is None:
-        print(result.get("report", ""))
-        for doubt in result.get("doubts", []):
-            print(f"look: {doubt}")
-        print(f"\n{result['status']}{f': specs/{host}.yaml' if 'doubts' in result else ''}")
-        raise SystemExit(result["status"] not in ("drafted", "built"))
+    if url and result["status"] == "disabled":
+        from fix_source import fix  # That module builds on this one.
 
-    options.output.mkdir(parents=True, exist_ok=True)
-    for name in (f"specs/{host}.yaml", f"fixtures/{host}/recording.json.gz"):
-        source = ROOT / name
-        if result["status"] in ("drafted", "partly", "built") and source.exists():
-            target = options.output / "files" / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(source.read_bytes())
-    text = json.dumps({**result, "url": url}, ensure_ascii=False, indent=2)
-    (options.output / "result.json").write_text(text, encoding="utf-8")
-    print(text)
+        result = fix(url)  # A site that was turned off may work again.
+    finish(result, url, options.output)
 
 
 if __name__ == "__main__":

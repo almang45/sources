@@ -1,24 +1,15 @@
 name: Request a source
 description: Ask for a website to be supported
-title: "Add <host>"
+title: "New source"
 labels: ["new source"]
 body:
-  - type: input
-    id: host
-    attributes:
-      label: Host
-      description: Just the domain, no scheme.
-      placeholder: example.com
-    validations:
-      required: true
-
   - type: input
     id: novel_url
     attributes:
       label: A novel URL on that site
       description: >
-        A link to one novel's main page, not the site's home page. This is what anyone
-        working on the request will test against, so a request without it usually stalls.
+        A link to one novel's main page, not the site's home page. A bot reads it to draft
+        the source, and names this request after the site.
       placeholder: https://example.com/novel/some-book
     validations:
       required: true
