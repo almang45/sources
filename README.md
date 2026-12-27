@@ -161,8 +161,8 @@ After the merge, a maintainer runs the **Release** workflow. It uploads the live
 <details>
 <summary><b>Versions, older crawlers and disabled sites</b></summary>
 
-- The app uses these files from version 4.15.0 on. Older versions have Python crawlers of their own and do not read
-  anything from here. CI checks that the oldest version still supported can read every source.
+- The app uses these files from version 4.15.0 on. Older versions have Python crawlers of their own, and take only the
+  list of disabled sites from here. CI checks that the oldest version still supported can read every source.
 - A Python crawler that somebody added to their own app is used only for a site with no file here, in `specs/` or in
   `disabled/`.
 - The app refuses the sites in `disabled/`, and shows people the reason written there.

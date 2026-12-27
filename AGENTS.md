@@ -88,6 +88,9 @@ command prints nothing for about 90 seconds and then says so. See
 - **Disabling is a `git mv` to `disabled/`** with a reason that says what was seen, in words a reader
   understands. Never delete a spec. A dead site nobody wrote a spec for gets `base_url`, `disabled` and
   `novel: {}`. `extends` may not point into `disabled/`.
+- **Turning a site off also turns it off in old apps.** Version 4.14 and older read no spec, but they refuse every
+  host in `disabled/`, through an index that lightnovel-crawler builds from it. When their own Python crawler can
+  still read the site, the host belongs in `READ_BY_OLD_CRAWLERS` in that repository's `scripts/index_gen.py`.
 - **What a site publishes is never a reason to turn it off**, adult stories and comics included. Comics need
   `has_manga: true`.
 - **A fixture passes long after the site changed.** Only `try` tests the site.
