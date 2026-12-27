@@ -311,7 +311,12 @@ def main() -> None:
     parser.add_argument(
         "-o", "--output", type=Path, help="Where to leave the result for a workflow"
     )
+    parser.add_argument(
+        "--headed", action="store_true", help="Show the browser, to answer a check in it"
+    )
     options = parser.parse_args()
+    if options.headed:
+        os.environ["SOURCELIB_BROWSER"] = "headed"  # A flag is the same in every shell.
     request = options.url or os.environ.get("REQUEST", "")
     url = link_in(request)
     finish(fix(url, request) if url else {"status": "no-link"}, url, options.output)

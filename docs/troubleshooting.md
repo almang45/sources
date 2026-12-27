@@ -40,8 +40,8 @@ SOURCELIB_BROWSER=headed uv run poe try specs/<host>.yaml <novel-url>
 
 In PowerShell, run `$env:SOURCELIB_BROWSER = "headed"` first, and then the rest of the command.
 
-- For a request the bot could not open, `uv run poe draft <novel-url>` does the bot's work on your computer.
-  For a report, `uv run poe fix <novel-url>` does.
+- For a request the bot could not open, `uv run poe draft --headed "<novel-url>"` does the bot's work on your
+  computer. For a report, `uv run poe fix --headed "<novel-url>"` does. `--headed` opens the window in any shell.
 - Try it up to three times. Eleven sites that were written off as blocked worked this way, two of them only
   on the third try.
 - Then stop for a while. Every try makes a site like this answer a little worse.

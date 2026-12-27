@@ -17,7 +17,7 @@ import re
 import subprocess
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from reporting import code_block, folded, plain
 
@@ -118,9 +118,8 @@ def comment(
     link = result.get("url")
     command = ""
     if isinstance(link, str) and LINK.fullmatch(link):
-        # In single quotes, which a link cannot hold, so a shell reads no part of it as a command.
         task = "draft" if label == "new source" and status != "disabled" else "fix"
-        command = code_block(f"SOURCELIB_BROWSER=headed uv run poe {task} '{link}'", "bash")
+        command = code_block(f"uv run poe {task} --headed {quoted(link)}")
     notes = []
     if left_out := number(result, "left_out"):
         notes.append(f" It leaves out {left_out} more, which usually are locked.")
@@ -156,6 +155,19 @@ def comment(
     return text.strip()
 
 
+def quoted(link: str) -> str:
+    """*link* in double quotes, the only ones that bash, PowerShell and Command Prompt share.
+
+    Anybody can write the link, so what a shell acts on between them is encoded. A site reads that
+    as the same link.
+    """
+    link = re.sub(r"%(?![0-9A-Fa-f]{2})", "%25", quote(link, safe=":/?#&=%+,;@"))
+    # Command Prompt puts the value of a variable in for `%DATABASE_URL%`, and `%DA` is an escape.
+    # With the next letter encoded as well, no name is left between the two signs.
+    link = re.sub(r"(?<=%[A-Fa-f][0-9A-Fa-f])\w", lambda found: f"%{ord(found[0]):02X}", link)
+    return f'"{link}"'
+
+
 def number(result: dict[str, Any], name: str) -> int:
     value = result.get(name)
     return value if isinstance(value, int) else 0
@@ -177,8 +189,8 @@ def describe(result: dict[str, Any], issues: list[str]) -> str:
     if result["status"] != "drafted":
         host, link = result["host"], str(result.get("url"))
         if LINK.fullmatch(link):
-            command = f"uv run poe read specs/{host}.yaml '{link}'"
-            parts.append(f"To see the list and the text:\n\n{code_block(command, 'bash')}")
+            command = f"uv run poe read specs/{host}.yaml {quoted(link)}"
+            parts.append(f"To see the list and the text:\n\n{code_block(command)}")
     parts.append(folded("What it read", result.get("report") or ""))
     parts += [f"Closes #{issue}" for issue in issues]
     return "\n\n".join(parts)
