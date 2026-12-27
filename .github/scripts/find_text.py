@@ -30,8 +30,16 @@ def is_prose(child: Tag | NavigableString) -> bool:
     return not isinstance(child, Tag) or child.name == "p" or not child.find(BLOCKS)
 
 
+def unlinked(node: Tag | NavigableString) -> int:
+    """How much text there is, without what is in links. A list of chapters is all links."""
+    links = node.find_all("a") if isinstance(node, Tag) else []
+    return len(text_of(node)) - sum(len(text_of(link)) for link in links)
+
+
 def score(node: Tag) -> int:
-    return sum(len(text_of(child)) for child in node.children if is_prose(child))
+    if node.name == "a" or node.find_parent("a"):
+        return 0
+    return sum(unlinked(child) for child in node.children if is_prose(child))
 
 
 def snip(text: str, most: int = 90) -> str:
@@ -42,6 +50,22 @@ def describe(soup: BeautifulSoup, node: Tag) -> str:
     selector = selector_for(node)
     matches = len(soup.select(selector))
     return f"{selector}  ({len(text_of(node))} characters, matches {matches} on the page)"
+
+
+def readable(markup: str) -> BeautifulSoup:
+    """The page without its scripts, styles and comments."""
+    soup = BeautifulSoup(markup, "lxml")
+    for node in soup(NOT_TEXT):
+        node.decompose()
+    for note in soup.find_all(string=lambda text: isinstance(text, Comment)):
+        note.extract()
+    return soup
+
+
+def best_element(soup: BeautifulSoup, least: int = 400) -> Tag | None:
+    """The element with the most text directly inside it, or None below *least* characters."""
+    best = max(soup.find_all(True), key=score, default=None)
+    return best if best is not None and score(best) >= least else None
 
 
 def main() -> int:
@@ -60,14 +84,9 @@ def main() -> int:
             print(f"  {line}", file=sys.stderr)
         return 1
 
-    soup = BeautifulSoup(page.text, "lxml")
-    for node in soup(NOT_TEXT):
-        node.decompose()
-    for note in soup.find_all(string=lambda text: isinstance(text, Comment)):
-        note.extract()
-
-    best = max(soup.find_all(True), key=score, default=None)
-    if best is None or score(best) < 400:
+    soup = readable(page.text)
+    best = best_element(soup)
+    if best is None:
         print("no element here holds much text. Scripts may build it: try --render.")
         print("Or the chapter is pictures: look for repeated images with `poe explain`.")
         return 1

@@ -22,8 +22,8 @@ Sites with novels and sites with comics are both welcome. To add a new one, pick
 you:
 
 - **Request it.** Open a [request](https://github.com/lncrawl/sources/issues/new?template=new-source.yml)
-  with a link to one novel. A workflow tries the known site templates on it and drafts the definition if one
-  of them works.
+  with a link to one novel. A bot tries the known site templates on it, and if none fits it tries to work the
+  definition out from the pages. It opens a pull request when it can, and says why when it cannot.
 - **Use the app.** From version 4.15.0, an admin of a Lightnovel Crawler server can write a source in the web
   editor, test it, and send it here as a pull request.
 - **Use a dev container.** Open this repository in [Codespaces](https://codespaces.new/lncrawl/sources), or in
