@@ -1,0 +1,51 @@
+spec: 1
+base_url: https://www.alicesw.com/
+language: zh
+
+# A Next.js site whose class names carry a hash of the build. Selectors here use ids, `data-`
+# attributes and links, or the part of a class before its hash.
+vars:
+  # The number in the address of a novel is not the one its API takes.
+  book_id: { on: novel, regex: '\\"book_id\\":(\d+)' }
+
+search:
+  request: { get: "{origin}/search?q={query|urlencode}" }
+  css: article.book-feature
+  fields:
+    title: { css: .book-feature__title }
+    url: { css: "a[href^='/books/']", attr: href }
+    info: { css: .book-feature__meta }
+
+novel:
+  cover:
+    css: "main .book-cover img"
+    attr: src
+    pipe: [{ replace: { pattern: '/t/\d+/', with: "/" } }] # the page shows a thumbnail
+  authors: { css: "a[href*='scope=author']", all: true }
+  tags: { css: "main a[href^='/search?category='], main a[href^='/search?tag=']", all: true }
+  synopsis: { css: "#book-summary" }
+  status: { css: "main [class*='page_badge__']:-soup-contains('连载', '完结')" }
+
+toc:
+  # The page itself holds only the first and the last ten chapters.
+  request: { get: "{origin}/api/v1/books/{vars.book_id}/chapters" }
+  items:
+    json: data
+    # The site lets a guest read the first 30 chapters of a novel, and says so in `readerGuest`
+    # on every page. The list calls the rest free as well, but they need an account.
+    require: [title, for_guests, free]
+    fields:
+      title: { json: display_title, fallback: [{ json: title }] }
+      chapter_no: { json: chapter_no }
+      for_guests: { json: chapter_number, pipe: [{ regex: "^([1-9]|[12][0-9]|30)$" }] }
+      free: { json: is_free, pipe: [{ regex: "(?i)^(true)$" }] }
+      url: { const: "{origin}/read/{item.chapter_no}" }
+
+chapter:
+  # The text is not in the page. A script asks for a ticket first and for the text with it.
+  request:
+    get: "{chapter.url}"
+    render: true
+    wait_for: "[data-zh-skip] > :is(p, [data-indent-line])"
+  # Some novels come in paragraphs, and some line by line in `div`s with that attribute.
+  body: { css: "[data-zh-skip]:has(> :is(p, [data-indent-line]))" }
