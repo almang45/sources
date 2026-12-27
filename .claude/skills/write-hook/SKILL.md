@@ -5,98 +5,55 @@ description: Write the Python escape hatch for a site that cannot be described a
 
 # Writing a hook
 
-A hook is the **only** escape hatch. There is no way for a spec to name an arbitrary class or module,
-and that is what lets the format be authored without a sandbox. So a hook is Python in a data
-repository, and it keeps a review gate the specs do not have.
+A hook is Python in a repository of data, so it is the last resort and gets a closer review. Read section 9 of the
+[Source Definition Format](https://github.com/lncrawl/sourcelib/blob/main/docs/format.md) before you write one: it
+is the contract.
 
-Section 9 of the
-[Source Definition Format](https://github.com/lncrawl/sourcelib/blob/main/docs/format.md) is the
-contract. Read it before writing one.
+## 1. Make sure you need it
 
-## First, be sure it is needed
+| You want to                              | YAML does it with                                                          |
+| ---------------------------------------- | -------------------------------------------------------------------------- |
+| find a list that is not on the page      | `toc.request.from`, which tries several requests                           |
+| read JSON, or HTML inside JSON           | `json`, or `json` with `css`                                               |
+| read data a script assigns               | `regex` up to the `=`, and `json` for the path                             |
+| read every entry of a list               | `*` in the path: `genres.*.name`                                           |
+| use an id or a token from another page   | `vars`, with a request of its own if needed                                |
+| build an address out of ids              | `const`: `{origin}/novel/{vars.dir}/{item.chapter_id}`. See `specs/renovels.org.yaml` |
+| page from zero, or by the first row      | `first: 0`, or `step` set to a page size the site returns in full          |
 
-Most reaches for a hook are a spec problem. Check in this order:
+A hook is right for decryption, for a value that needs an `if` or arithmetic, for paging by a start and an end, or
+where only the answer knows the next address, and for a step that needs a `{vars}` or `{query}` value in its arguments.
 
-- **The list is elsewhere, not unreachable.** `toc.request.from` takes alternatives and picks the
-  first that yields rows.
-- **The value is in JSON, not in markup.** `json:` reads a dotted path, and `json:` plus `css:` on one
-  item list means parse-then-select.
-- **The request needs a value from another page.** `vars` reads from the URL, from a stage's document,
-  or from a request of its own that is fetched once and reused. That last one covers a session token.
-- **The pager is odd but numbered.** `first` and `last` are the numbers the site puts on its pages,
-  so a list numbered from zero is `first: 0` and not a hook. `paginate.next` follows an href verbatim
-  where a site publishes no page numbers at all, and `step` set to the page size addresses a feed by
-  the index of its first row — provided the host serves that size in full, since `step` is a fixed
-  stride and a short page silently skips the difference.
-- **The row to drop is identified by a field the stage does not need.** `require` names extra fields a
-  row cannot do without, and a `reject` in that field's pipe is then the condition.
-- **The junk is identified only by its wording.** `strip_matching` removes an element by what it says.
+Look in `hooks/shared/` first. If five or more sites need the same thing, the format is missing a feature: say so
+instead of writing another copy.
 
-A hook is genuinely justified for: paging whose next address is a number only the response knows,
-decryption or any transformation with branching, a protocol the request model does not describe, and
-any condition that needs a `vars` or `query` value *inside* a step argument, since steps take literals only. `hooks/shared/blogger_feed.py` is alive on three of those at once. Its feed under-delivers
-`max-results` by an amount that varies per blog and per offset, so the walk has to advance by what
-arrived; recognising the novel's own info post compares a row against the label name; and matching a
-search query compares a label against `{query}`.
+## 2. Put it in the right place
 
-One thing reads like a limit and is not: `const` interpolates. A row can therefore be given a field
-the response never carried, built from a var and from a sibling field declared above it, as
-`{origin}/novel/{vars.dir}/{item.id}`. That covers the common API shape where the list returns ids and
-the addresses have to be composed, and `specs/renovels.org.yaml` builds both its chapter titles and its
-chapter URLs that way with no Python at all.
+| It serves      | Path                     |
+| -------------- | ------------------------ |
+| one host       | `hooks/sites/<host>.py`  |
+| several hosts  | `hooks/shared/<name>.py` |
+| other hooks    | `hooks/lib/<name>.py`    |
 
-Two more that used to need a hook and no longer do. `*` in a `json` path reads every entry, so
-`genres.*.name` is every genre's name. And data a page assigns in a script, `window.__DATA__ = {…};`, is
-read with `regex` marking where the JSON starts and `json` naming the path in it.
+**A hook must not import from `hooks/sites/`.** The loader refuses it, and so does CI.
 
-Track the rate. Past roughly 15% of specs carrying a `hooks:` entry, the grammar is wrong and should
-be extended rather than worked around one host at a time. Say so rather than writing the fifth copy.
+If a base needs the hook, put it in `hooks/shared/` and bind it in the base.
 
-## Where it goes
+## 3. Write it
 
-| Serving              | Path                     |
-| -------------------- | ------------------------ |
-| More than one host   | `hooks/shared/<name>.py` |
-| Exactly one host     | `hooks/sites/<host>.py`  |
-| Helpers for hooks    | `hooks/lib/<name>.py`    |
+- The function's name is the point it serves, with an underscore for the dot: `toc.items` is `toc_items`.
+- It takes `(value, document, ctx)` and returns the value. `check_response` and `login` have their own shapes.
+- `ctx` has the HTTP session, the resolved spec, `vars`, and `state`, which lasts for one crawl. Use
+  `ctx.key(name)` for a key in `state`, so that two hooks cannot collide.
+- **Never keep anything about a crawl in the module.** It is loaded once and shared by all of them.
+- Type the parameters as `Any`.
+- **Do not copy or adapt the crawler's Python.** It is GPL-3.0. Write what the site does, from the site.
+- The docstring says what YAML could not do, and what you tried. `hooks/shared/blogger_feed.py` is a good example.
 
-Check `hooks/shared/` before writing anything. A hook shared by five hosts beats five copies, and
-copy-per-source is the failure the Python corpus is full of: `drop_leading` was reimplemented by hand
-dozens of times because there was nowhere to put it once.
+Then bind it in the spec:
 
-**A hook must not import from `hooks/sites/`.** CI enforces it, and the loader refuses it by reading
-the syntax tree *before* the module executes, so a forbidden import cannot already have run. Reaching
-into another host's implementation couples two sites that have never seen each other.
+```yaml
+hooks: hooks/sites/example.com.py # every point the file defines
+```
 
-## The shape
-
-The function is named for the point it serves, with the dot replaced by an underscore:
-`toc.items` binds `toc_items`. The point set is closed and derived, so the name is already decided.
-One file may define several.
-
-Transform-shaped points take `(value, document, ctx)` and return the value. `check_response` and
-`login` keep the shapes their jobs require.
-
-`ctx` carries the HTTP session, the resolved spec, `vars` as templates see them, and `state`, a
-mutable mapping scoped to one crawl. Use `ctx.key(name)` for a state key: a `shared/` hook serves many
-specs, so two independent hooks reaching for `state["token"]` would collide.
-
-**The context is a parameter and never ambient.** A hook module is imported once and shared by every
-crawl, so only an argument can say which crawl it is serving. Never cache per-crawl data at module
-scope.
-
-## Write it against the site, not against the crawler
-
-The same licence rule as everywhere here: nothing may be copied or adapted from the crawler's Python.
-Implement the site's observable behaviour, which is a fact and not anyone's copyright.
-
-Type the parameters as `Any`. A hook must work against any implementation of the format rather than
-against one library's classes, which is why `hooks/**` ignores the unused-argument rule.
-
-## Say why in the file
-
-A hook is the one place in this repository where a paragraph of prose earns its keep. Its docstring
-should say what the format could not express and what the alternative was, because the next person's
-first question is whether the hook is still necessary. `hooks/shared/blogger_feed.py` is the worked
-example. Keep its docstring honest as the grammar grows, and re-measure before you rewrite it: the
-claim that `step` had made its paging declarable was true of one blog and false of the other six.
+Finish with steps 5 and 6 of the `add-source` skill.
