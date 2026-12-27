@@ -22,12 +22,17 @@ import argparse
 import json
 import re
 import sys
+import warnings
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, MarkupResemblesLocatorWarning
 from sourcelib import Interpreter, Repository
 from sourcelib.tools.fixtures import hosts, load
+
+# A paragraph that is only an address is ordinary in a chapter: a translator's donation link is one.
+# It is read here as text, and the parser otherwise warns that it looks like something to fetch.
+warnings.filterwarnings("ignore", category=MarkupResemblesLocatorWarning)
 
 ROOT = Path(__file__).resolve().parents[2]
 EXPECTED = ROOT / ".github" / "body-expected.json"
