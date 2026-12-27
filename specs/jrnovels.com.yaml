@@ -31,6 +31,5 @@ chapter:
   body:
     css: "div.p-4.border"
     pipe:
-      # The reader opens with the page's breadcrumb and repeats the chapter number as a heading.
-      - strip_css: ["ul", ".breadcrumb"]
-      - paragraphs
+    - strip_css: [ul, .breadcrumb, div.border-bottom, span.h3]
+    - paragraphs
