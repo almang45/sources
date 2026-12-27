@@ -48,6 +48,9 @@ If a base needs the hook, put it in `hooks/shared/` and bind it in the base.
 
 - The function's name is the point it serves, with an underscore for the dot: `toc.items` is `toc_items`.
 - It takes `(value, document, ctx)` and returns the value. `check_response` and `login` have their own shapes.
+- When the login is a cookie of the site, add a `BROWSER_LOGIN` dictionary with a `url`, a `cookie` and a
+  `username` to the file of the `login` hook, as `hooks/sites/uaa.com.py` does. The lncrawl app then opens a
+  browser there for the reader, and gives the hook that username with the cookie's value as the password.
 - `ctx` has the HTTP session, the resolved spec, `vars`, and `state`, which lasts for one crawl. Use
   `ctx.key(name)` for a key in `state`, so that two hooks cannot collide.
 - **Never keep anything about a crawl in the module.** It is loaded once and shared by all of them.

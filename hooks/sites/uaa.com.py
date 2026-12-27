@@ -39,6 +39,10 @@ HOW_TO_SIGN_IN = (
     "password, with 'token' as the username"
 )
 
+#: For an application that can open a browser for the reader: the page to sign in on, the cookie to
+#: take as the password once they have, and the username to give with it.
+BROWSER_LOGIN = {"url": "https://www.uaa.com/", "cookie": "token", "username": "token"}
+
 #: Why the page holds no chapter, by the code the site's reader acts on.
 REFUSED = {
     -1: "the site tried to buy this chapter with the account's coins and could not",
