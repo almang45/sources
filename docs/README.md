@@ -4,9 +4,10 @@ Guides for writing and fixing sources. Start at the top.
 
 | File                                     | What it is                                                     |
 | ---------------------------------------- | -------------------------------------------------------------- |
-| [adding-a-source.md](adding-a-source.md) | Writing one from scratch, from a URL to a merged pull request.  |
+| [adding-a-source.md](adding-a-source.md) | Writing one, from a URL to a pull request.                      |
+| [reference.md](reference.md)             | Every key, placeholder and pipe step, in short.                 |
 | [patterns.md](patterns.md)               | The shapes real sites come in, with a spec for each.            |
-| [troubleshooting.md](troubleshooting.md) | What a failure means and where to look next.                   |
+| [troubleshooting.md](troubleshooting.md) | What a failure means and where to look next.                    |
 
 **The format itself is defined elsewhere.** The
 [Source Definition Format](https://github.com/lncrawl/sourcelib/blob/main/docs/format.md) is

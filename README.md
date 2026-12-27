@@ -31,7 +31,9 @@ you:
 - **Use your own computer.** You need [uv](https://docs.astral.sh/uv/) and a clone of this repository. The
   application is not required.
 
-For the last two, the commands are the same:
+An AI tool can do the work for you. See [With an AI tool](#with-an-ai-tool) for prompts that work well.
+
+In a dev container and on your own computer, the commands are the same:
 
 ```bash
 git clone https://github.com/lncrawl/sources && cd sources   # skip this in a dev container
@@ -45,16 +47,76 @@ none works, nothing is saved, and you can write the file yourself:
 
 ```bash
 uv run poe explain https://example.com/novel/some-book
+uv run poe text https://example.com/novel/some-book/chapter-1
 $EDITOR specs/example.com.yaml
 uv run poe try specs/example.com.yaml https://example.com/novel/some-book
+uv run poe read specs/example.com.yaml https://example.com/novel/some-book
 ```
 
-`explain` prints a short summary of the page, with candidate selectors and how many elements each one
-matches. `try` runs your definition on the live site and shows what it read for each field.
+`explain` prints a short summary of the novel's page, with candidate selectors and how many elements each one
+matches. `text` finds the element that holds a chapter's text. `try` runs your definition on the live site and
+shows what it read for each field, and `read` shows the chapter list and how chapters start and end.
 
 When it works, open a pull request with one site in it. A comment on the pull request will show what the
 definition read from the live site. See [docs/adding-a-source.md](docs/adding-a-source.md) for a full
 walkthrough and [CONTRIBUTING.md](CONTRIBUTING.md) for the rules.
+
+### With an AI tool
+
+Claude Code, Codex, Cursor and similar tools can do most of this work, small models included. Use one that can run
+commands inside a clone of this repository. A chat window that cannot run anything only guesses at selectors.
+
+For better results:
+
+- **Run it on your own computer.** Many sites block cloud machines, and then a source that is fine looks broken.
+- **Give it a link to one novel,** best one with a few dozen chapters. The front page of the site is not enough.
+- **Say what you see in your browser:** how many chapters there are, and what the first and last are called.
+- **Do one site at a time,** in a new conversation.
+
+To add a site:
+
+```text
+Read AGENTS.md, then follow .claude/skills/add-source/SKILL.md step by step.
+
+Add a source for this novel: https://example.com/novel/some-book
+In my browser it has 48 chapters, from "Prologue" to "Epilogue".
+
+Show me the output of `poe try` and `poe read` when you are done. If something does not
+work, tell me what you saw instead of guessing. Do not commit.
+```
+
+To fix one:
+
+```text
+Read AGENTS.md, then follow .claude/skills/fix-source/SKILL.md step by step.
+
+Fix the source for example.com. This novel shows the problem:
+https://example.com/novel/some-book
+It finds 20 chapters, but the site has 312.
+
+Tell me the cause before you change anything, and show me the output of `poe try` and
+`poe read` when you are done. If something does not work, tell me what you saw instead of
+guessing. Do not commit.
+```
+
+Then check the result yourself, because a wrong source often passes every test. This prints the chapter list, and
+how the first, middle and last chapters start and end:
+
+```bash
+uv run poe read specs/example.com.yaml https://example.com/novel/some-book
+```
+
+Compare it with the site. Look for missing chapters, menu links among them, and adverts in the text.
+
+**If the site asks whether you are human,** the tool cannot answer for you. Run the test yourself, and answer the
+check in the window that opens:
+
+```bash
+SOURCELIB_BROWSER=headed uv run poe try specs/example.com.yaml https://example.com/novel/some-book
+```
+
+In PowerShell, run `$env:SOURCELIB_BROWSER = "headed"` first, and then the rest of the command. If it still
+fails, open an issue and paste the output. Someone on another network may be able to finish it.
 
 ## When a change reaches users
 
@@ -62,8 +124,12 @@ A merged change is published the next time a maintainer runs the **Release** wor
 definitions, the templates and the hooks to <https://lncrawl.github.io/sources/>, and installed apps
 download them from there.
 
+A `v*` tag pushed by hand publishes as well, with only the layout and the schema checked.
+
 The app uses these definitions from version 4.15.0 on. Older versions have Python crawlers of their own and
-do not read anything from here. CI checks that the oldest version still supported can read every definition.
+do not read anything from here. A Python crawler that somebody added to their own app is used only for a site with
+no file here, in `specs/` or in `disabled/`. CI checks that the oldest version still supported can read every
+definition.
 
 The app also refuses the sites in `disabled/`, and shows people the reason written there.
 

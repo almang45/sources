@@ -1,130 +1,60 @@
 # Contributing
 
+[docs/adding-a-source.md](docs/adding-a-source.md) walks through writing a source. This page has the rules.
+
 ## One host per pull request
 
-Each spec covers exactly one host, so each PR should too. A mirror is its own file that
-extends the original, and it is still its own PR. This keeps a revert to one file.
+Each spec covers one host, and so does each pull request. A mirror is its own file that extends the original, and
+its own pull request. A revert then touches one file. A change to a base is the exception.
 
-## Getting the tools
-
-**Working in this repository**, one command sets everything up. It installs the interpreter and
-the checks, and nothing else: no application, no web server, no database.
+## Setup
 
 ```bash
 uv sync
 uv run poe            # every task, with what it does
+uv run poe all        # everything a pull request is checked against
 ```
 
-`poe all` runs exactly what a pull request is checked against, so there is no gate here you
-cannot reproduce before pushing:
+Nothing else is needed: no application, no server, no database.
 
-```bash
-uv run poe all
-```
-
-`uv.lock` says which version of the interpreter runs those checks, for you and for CI. A fix you rely
-on has to be released and `uv.lock` upgraded, or the same spec passes for you and fails here.
+`uv.lock` says which version of the interpreter runs the checks, for you and for CI. A fix in the interpreter has
+to be released, and `uv.lock` upgraded, before a spec here can rely on it.
 
 Installed apps have an older interpreter, and lose a site whose definition uses a key it does not know.
 `poe compat` checks for that.
 
-**If you are also working on the interpreter**, point this repository at your checkout of it so
-an edit there takes effect here without reinstalling:
+**If you also work on the interpreter,** `uv run poe link <path to sourcelib>` uses your copy of it. Then run
+`.venv/bin/sourcelib` directly, because `uv run` and `poe` put the locked version back.
+
+## Before you open the pull request
 
 ```bash
-uv pip install -e <path-to-your-sourcelib-checkout>
+uv run poe try specs/<host>.yaml <novel-url>       # paste this output into the pull request
+uv run poe read specs/<host>.yaml <novel-url>      # the chapter list, and how chapters start and end
+uv run poe search specs/<host>.yaml "<a title>"    # if it has a search. Nothing else tests it
+uv run poe record specs/<host>.yaml <novel-url>    # save the pages as an offline test
+uv run poe all
 ```
 
-The rest of this guide writes `sourcelib …`, which is what `poe` runs underneath. Use
-`uv run sourcelib …` in a synced checkout.
+**Read the titles before you believe the count.** 400 chapters may include a menu or a "latest chapters" box. 12
+chapters of a long novel is usually one page of the list. Both pass.
 
-## Writing one
+**Read one chapter.** Empty chapters, and chapters full of adverts, pass too.
 
-Let the tool try first. Many sites run a platform that a base here already reads, and then this is
-all there is to do:
+The pull request gets a comment with the changed specs run on their live sites. It uses the first link to that host
+in the description, or the recorded novel. Some sites block the machine it runs on, so a failure there does not
+prove that the spec is wrong.
 
-```bash
-sourcelib new <a novel url on that host>
-```
-
-When it finds nothing, start from the page rather than from its markup. `explain` prints a few kilobytes describing a
-page that is usually several hundred: what repeats and how many rows, which script carries the
-data, what metadata exists, and where a page count would come from.
-
-```bash
-sourcelib explain <a novel url on that host>
-$EDITOR specs/<host>.yaml
-```
-
-## Before you open the PR
-
-```bash
-sourcelib spec check                                     # resolve and validate, offline
-sourcelib run try specs/<host>.yaml <a novel url on that host>
-```
-
-Paste the `try` output into the PR. It is what a reviewer reads first. Every line names the
-field it came from and the line it lives on, so a failure says where to look.
-
-The PR also gets a comment with the changed specs run against their live sites. It uses the first link
-to that host in the PR description, or the recorded novel. Some sites block the machine it runs on, so
-a failure there does not prove the definition is wrong.
-
-Once it passes, record the pages so CI can notice a future change breaking it:
-
-```bash
-sourcelib run record specs/<host>.yaml <the same url>
-```
-
-A recording is checked in and replayed offline on every pull request. It cannot be made from a
-spec that does not already pass, since that would bake the failure into the suite.
-
-**Read the chapter titles before believing the count.** A spec that reports 400 chapters has
-often picked up a navigation menu or a "latest chapters" sidebar alongside the real list. A
-spec that reports 12 on a long novel has usually found one page of a paginated table of
-contents. Both look like success.
-
-**Read one chapter body.** Empty chapters, or chapters full of advertising and translator
-notes, are the usual failure and they pass every automated check.
-
-## Getting the chapter list right
-
-This is where most broken sources go wrong, and the count always looks plausible.
-
-**Too many chapters** means the selector also matched navigation links, a site menu, or a "latest
-chapters" panel that shares the real list's class. Rather than hunting for a perfect selector, filter
-the rows: a chapter with no `url` is dropped, so narrowing the `url` field narrows the list.
-
-```yaml
-items:
-  css: 'a[href*="/chapter/"]'
-  fields:
-    url:
-      attr: href
-      pipe: [{ regex: { pattern: '.*/chapter/\d+' } }]
-```
-
-Anything that fails the pattern yields no url and disappears. `reject` does the inverse when it is
-easier to say what you do not want.
-
-**Too few chapters** usually means the list is paginated and you only read page one.
-
-**Wrong order** is common, and guessing is worse than measuring. If each row carries a chapter
-number, order by it with `sort_by` and the result is right whichever way the site rendered it.
-`reverse` is for sites that are simply newest-first with nothing to sort on.
+If you used an AI tool, you are still the one who checked the result.
 
 ## Naming
 
-The filename is the normalised host: lowercase, no scheme, no `www.`, no port, no trailing
-slash. `base_url` inside the file must agree with it, and CI checks that.
-
-Do not add a separate file for `http://`, for `www.`, or for a mirror that serves identical
-content under another name. Scheme and `www.` are folded automatically. A genuine mirror on a
-different domain does get its own file, extending the original.
+The filename is the host: lowercase, without scheme, `www.`, port or a slash at the end. `base_url` must agree, and
+CI checks it. Do not add files for `http://` or `www.`. A mirror on another domain gets its own file.
 
 ## When a site changes its markup
 
-Add the new selector to `fallback`, do not replace the old one:
+Put the new selector first and keep the old one as a `fallback`:
 
 ```yaml
 title:
@@ -133,26 +63,18 @@ title:
     - { css: h1.old-title }
 ```
 
-Both then work, so a cached or partially-rolled-out page keeps reading correctly, and a wrong
-guess degrades instead of breaking. Selectors in `fallback` are inherited by prepending, so a
-child adds its own without losing what the base knew.
-
-When a spec extends something, read what it actually resolves to before hunting a bug:
-
-```bash
-sourcelib spec resolve specs/<host>.yaml
-```
+Both layouts then work, and a wrong guess does less harm. A `fallback` in a child is added before the base's own.
 
 ## When a site dies
 
-Move the spec to `disabled/` and add a reason:
+Check from a second network, and in a visible browser: a site that blocks one network is not dead. Then move the
+spec to `disabled/` and say what you saw, in words a reader of the app understands:
 
 ```yaml
 disabled: "Domain expired"
 ```
 
-Do not delete it. If the site comes back, or comes back rebuilt, the parser and the history
-are still there. A site that has been redesigned is a parser fix, not a disabled source.
+Do not delete it. If the site comes back, so does the spec. A redesigned site needs a new selector, not this.
 
 ## Before you write a hook
 
@@ -207,7 +129,5 @@ fine; pasting it is not.
 
 ## Style
 
-- Comments only where the reason is not visible in the file. A comment earns its place by
-  recording why a selector is odd, or what the obvious alternative breaks.
-- Prefer the simplest thing that works. If a `pipe` is not needed, leave it out; the defaults
-  handle the common site.
+- A comment says why a selector is odd, or what the obvious one breaks. Nothing else needs one.
+- Use the simplest thing that works. Leave out a `pipe` that is not needed.
