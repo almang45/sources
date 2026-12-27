@@ -521,7 +521,13 @@ def dumped(spec: dict[str, Any]) -> str:
     node = yaml.compose(text)
     _spread(node)
     node.flow_style = False
-    return yaml.serialize(node, Dumper=yaml.SafeDumper, allow_unicode=True, width=10_000)
+    return yaml.serialize(node, Dumper=_Dumper, allow_unicode=True, width=10_000)
+
+
+class _Dumper(yaml.SafeDumper):
+    def increase_indent(self, flow: bool = False, indentless: bool = False) -> None:
+        """Set the items of a list in below its name, as every spec here does."""
+        super().increase_indent(flow, False)
 
 
 def _spread(node: yaml.Node) -> int:

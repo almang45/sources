@@ -81,7 +81,7 @@ BODIES = {
     "partly": "**Some fields could not be read. This needs work before it is merged.**",
     "built": "**No template fits this site, so the selectors were worked out by rules.** Check the "
     "chapter list and one chapter before merging.",
-    "fixed": "**The site changed, and this change was worked out by rules.** Check the chapter list "
+    "fixed": "**This change was worked out by rules.** Check the chapter list "
     "and one chapter before merging. If other sites of the same base broke as well, fix the base "
     "and not this one.",
     "moved": "**The site answers at another address, and the source reads it there.** Check that it "
@@ -110,7 +110,9 @@ def call(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     return subprocess.run(args, cwd=ROOT, capture_output=True, text=True, check=check)
 
 
-def comment(status: str, result: dict[str, Any], label: str, **values: str) -> str:
+def comment(
+    status: str, result: dict[str, Any], label: str, *, asked: bool = True, **values: str
+) -> str:
     """What to tell whoever asked. Short, with everything long behind a click."""
     report = str(result.get("report") or "")
     link = result.get("url")
@@ -135,6 +137,8 @@ def comment(status: str, result: dict[str, Any], label: str, **values: str) -> s
         notes.append("\n\n**This may be what you mean:** " + ". ".join(seen) + ".")
     # That can explain a site that gives nothing, but not a wrong title.
     empty = result.get("symptom") in ("", "empty", None)
+    first = "To try again from here," if status == "unreachable" else "Then"
+    again = f"remove the `{label}` label and add it again" if asked else "start this again"
     refused = "The site may have refused your app for a while. " if empty else ""
     text = ANSWERS[status].format(
         refused=refused,
@@ -144,9 +148,7 @@ def comment(status: str, result: dict[str, Any], label: str, **values: str) -> s
         chapters=number(result, "chapters"),
         problem=PROBLEMS.get(str(result.get("stuck")), "it is not read the way it should be"),
         notes="".join(notes),
-        again=f"Then remove the `{label}` label and add it again."
-        if status != "unreachable"
-        else f"To try again from here, remove the `{label}` label and add it again.",
+        again=f"{first} {again}.",
         command=command,
         log=folded("What I tried", report) if report else "",
         **values,
@@ -309,7 +311,7 @@ def main() -> None:
     elif older and status != "known":
         status, values["older"] = "duplicate", older[0]
 
-    text = comment(status, result, args.label, **values)
+    text = comment(status, result, args.label, asked=bool(args.issue), **values)
     print(text)
     if not args.issue:
         return

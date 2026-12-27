@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from build_spec import shape
+from check_bodies import accepted, check
 from draft_source import ROOT, PatientFetcher, draft, finish, link_in, links_in, run
 from repair_spec import Repaired, Repairer, Watching, _same, remember, rewrite
 from scraper.exceptions import Blocked
@@ -144,6 +145,8 @@ class Case:
             "left_out": sum(trial.skipped.values()),
             "unreleased": unreleased(self.path, self.site),
         }
+        if self.symptom == "junk" and (reason := accepted().get(self.host)):
+            done.doubts.insert(0, reason.partition(". ")[0].rstrip("."))
         if self.symptom == "search":
             title = trial.summary.get("title", "")
             found = run_search_trial(self.path, title, self.site, root=ROOT, text=self.text)
@@ -248,6 +251,9 @@ class Case:
         novels = [self.memory.url] if self.memory else []
         if not any(run("run", "record", str(self.path), url)[0] for url in [*novels, self.url]):
             result["doubts"] = ["It could not be recorded again", *result.get("doubts", [])]
+        elif self.host in accepted() and not any(check(self.host)[1:]):
+            stale = "The list of what is left in on purpose names this site, and need not any more"
+            result["doubts"] = [stale, *result.get("doubts", [])]
 
 
 def unreleased(path: Path, fetcher: Fetcher) -> bool:
