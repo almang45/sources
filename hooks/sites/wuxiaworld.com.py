@@ -41,6 +41,15 @@ BEARER = re.compile(r"^Bearer(\s+|$)")
 #: What a username asks for, as the number of the service's unlock method. Zero never unlocks.
 UNLOCK = {"bearer": 0, "bearer karma": 1, "bearer key": 5}
 
+#: For an application that can open a browser for the reader. The site keeps the token in the local
+#: storage of its pages, as JSON under a key that starts like this. The first login only reads.
+BROWSER_LOGIN = {
+    "url": "https://www.wuxiaworld.com/",
+    "storage": "oidc.user:",
+    "field": "access_token",
+    "username": "Bearer",
+}
+
 #: What an application asks the reader for. The usernames are the ones above.
 LOGIN_FORM = {
     "password": "Access token",
