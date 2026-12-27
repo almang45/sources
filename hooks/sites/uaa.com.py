@@ -43,6 +43,16 @@ HOW_TO_SIGN_IN = (
 #: take as the password once they have, and the username to give with it.
 BROWSER_LOGIN = {"url": "https://www.uaa.com/", "cookie": "token", "username": "token"}
 
+#: What an application asks for when the reader gives the login by hand.
+LOGIN_FORM = {
+    "password": "Value of the 'token' cookie",
+    "help": "Sign in to the site in your browser and copy the cookie named 'token'.",
+    "usernames": {"token": "Your account"},
+}
+
+#: The reader's own page. A visitor gets it too, with no number after "ID".
+MEMBER_PAGE = "https://www.uaa.com/member/center"
+
 #: Why the page holds no chapter, by the code the site's reader acts on.
 REFUSED = {
     -1: "the site tried to buy this chapter with the account's coins and could not",
@@ -56,6 +66,16 @@ REFUSED = {
 def login(ctx: Any) -> None:
     """Refuse a login that is not a token. The token itself is read by `_token`."""
     _token(ctx)
+
+
+def check_login(ctx: Any) -> None:
+    """Refuse a login that the site does not take. Opens no chapter, so it uses up none."""
+    page = chapter_request(MEMBER_PAGE, ctx)
+    number = page.node.select_one("#ctUid")
+    if number is None:
+        raise ValueError("the site's member page has changed, so this login could not be tested")
+    if not number.get_text(strip=True):
+        raise ValueError("the site did not accept the token, which may be wrong or have expired")
 
 
 def toc_items(value: Any, document: Any, ctx: Any) -> list[dict[str, Any]]:

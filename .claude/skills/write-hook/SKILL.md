@@ -51,6 +51,16 @@ If a base needs the hook, put it in `hooks/shared/` and bind it in the base.
 - When the login is a cookie of the site, add a `BROWSER_LOGIN` dictionary with a `url`, a `cookie` and a
   `username` to the file of the `login` hook, as `hooks/sites/uaa.com.py` does. The lncrawl app then opens a
   browser there for the reader, and gives the hook that username with the cookie's value as the password.
+- When the username or the password of a login is not a name and a password, say so in a `LOGIN_FORM` dictionary
+  beside the hook: `password` (what it is), `help` (where to find it, and what the login spends), and `usernames`
+  (the only ones the hook takes, each with a few words on what it does). A reader can keep a login for each of
+  them and choose the one to use. See `hooks/sites/wuxiaworld.com.py`.
+- Write a `check_login(ctx)` in the same file, which the app calls when the reader tests a login. It asks the site,
+  returns nothing when the site takes the login, and raises a `ValueError` with the reason when it does not. It must
+  spend nothing. It is not a point of the format, so do not bind it in the spec.
+- The app makes a crawl for every chapter, and `login` runs in each. A `login` that posts a password posts it once
+  for each chapter, so leave signing in to `check_login` where chapters do not need it, as
+  `hooks/sites/lnmtl.com.py` does.
 - `ctx` has the HTTP session, the resolved spec, `vars`, and `state`, which lasts for one crawl. Use
   `ctx.key(name)` for a key in `state`, so that two hooks cannot collide.
 - **Never keep anything about a crawl in the module.** It is loaded once and shared by all of them.

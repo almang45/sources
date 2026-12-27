@@ -41,12 +41,34 @@ BEARER = re.compile(r"^Bearer(\s+|$)")
 #: What a username asks for, as the number of the service's unlock method. Zero never unlocks.
 UNLOCK = {"bearer": 0, "bearer karma": 1, "bearer key": 5}
 
+#: What an application asks the reader for. The usernames are the ones above.
+LOGIN_FORM = {
+    "password": "Access token",
+    "help": "Sign in to the site in your browser and open its developer tools. The token is what "
+    "the site sends to api2.wuxiaworld.com after 'Authorization: Bearer'. Unlocking has no limit: "
+    "it spends on every locked chapter that you download.",
+    "usernames": {
+        "Bearer": "Read only",
+        "Bearer key": "Unlock with keys",
+        "Bearer karma": "Unlock with karma",
+    },
+}
+
+#: A novel to ask about when a login is tested. Any would do.
+SOME_NOVEL = "against-the-gods"
+
 VARINT, FIXED64, BYTES, FIXED32 = 0, 1, 2, 5
 
 
 def login(ctx: Any) -> None:
     """Refuse a login that is not a token. The token itself is read by `_login`."""
     _login(ctx)
+
+
+def check_login(ctx: Any) -> None:
+    """Refuse a login that the site does not take. Unlocks nothing."""
+    # The sponsorships of an account, which the service tells to nobody else.
+    _advance_allowed(ctx, _novel_id(ctx, SOME_NOVEL))
 
 
 def toc_items(value: Any, document: Any, ctx: Any) -> list[dict[str, Any]]:
