@@ -1,0 +1,15 @@
+spec: 1
+extends: base/mangastream.yaml
+base_url: https://lightnovelworld.net/
+language: en
+
+novel:
+  authors: { css: ".sertoauth a[href*='/writer/']", all: true }
+
+# The novel page is served plainly. Only the chapter pages answer a managed challenge, so those
+# alone go through the browser.
+chapter:
+  request:
+    render: true
+    # The paragraphs rather than the reader, which can be in the markup before its content is.
+    wait_for: "#readernovel p, #readerarea p, .entry-content p"
