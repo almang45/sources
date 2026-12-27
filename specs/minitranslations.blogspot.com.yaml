@@ -9,3 +9,7 @@ chapter:
       - strip_matching: { pattern: '(?i)^\W*(?:previous chapter|next chapter|buy us a boba|join our discord|table of contents)\W*$|^\.{10,}$', tags: [p, div] }
       - unwrap: [a, abbr, acronym, label, span, time]
       - paragraphs
+      # The same lines where they share one paragraph, split by line breaks: they are lines of their own only now.
+      - replace: { pattern: '(?i)<p>[^\w<]*(?:buy us a boba|join our discord|next chapter not (?:out )?yet[^<]*|previous chapter|next chapter|table of contents)[^\w<]*(?::3)?[^\w<]*</p>', with: "" }
+      # A row of dots or dashes closes the chapter around them. One inside the story is the story's.
+      - replace: { pattern: '(?:\s*<p>\s*[.\-]{4,}\s*</p>)+\s*$', with: "" }

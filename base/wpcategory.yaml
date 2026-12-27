@@ -6,10 +6,13 @@
 spec: 1
 
 vars:
-  # The category slug, from the novel URL itself. No document is involved.
+  # The category slug, from the novel URL itself. No document is involved. It is the last part of the
+  # path: a blog that files every novel under one parent writes `/category/translations/<novel>/`, and
+  # the parent's slug reads as one novel holding every post of the blog. A page number or a feed after
+  # it is not part of it.
   slug:
     on: url
-    regex: "/category/([^/?#]+)"
+    regex: "/category/(?:[^/?#]+/)*?([^/?#]+)(?:/(?:page/\\d+|feed))?/?(?:[?#].*)?$"
   # The numeric id the posts endpoint needs, off the category document the novel stage fetched.
   category_id:
     on: novel
@@ -78,7 +81,7 @@ pipes:
     # The same line where it is no paragraph of its own: a row of buttons, a `nav`, or loose text
     # beside the story. By now it is one, whatever it was. A picture in it keeps it.
     - replace:
-        pattern: '(?is)<p>(?=(?:(?!</p>).)*\b(?:previous|prev|next|toc|table of contents?|index|main page|home page|chapters?)\b)(?:<(?!/?p\b|img\b)[^>]*>|<(?=\s)|&\w+;|[^\w<&"“”‘’''!?]|_|(?:previous|prev|back|last|next|toc|table of contents?|contents?|index|glossary|main|home|page|list|all|chapters?|ch|end|novelupdates)\b)+</p>'
+        pattern: '(?is)<p>(?=(?:(?!</p>).)*(?<![^\W_])(?:previous|prev|next|toc|table of contents?|index|main page|home page|chapters?)(?![^\W_]))(?:<(?!/?p\b|img\b)[^>]*>|<(?=\s)|&\w+;|[^\w<&"“”‘’''!?]|_|(?:previous|prev|back|last|next|toc|table of contents?|contents?|index|glossary|main|home|page|list|all|chapters?|ch|end|novelupdates)(?![^\W_]))+</p>'
         with: ""
 
 chapter:

@@ -1,11 +1,41 @@
 spec: 1
-extends: base/wpcom-category.yaml
+extends: base/wp-blog.yaml
 base_url: https://mandarinmikan.wordpress.com/
+
+# A novel here is a page under /projects/ that links to its chapter posts. The categories hold release
+# announcements for chapters hosted on another site, so they are not read.
+novel:
+  title: { css: h1.entry-title }
+  cover: { css: ".entry-content img", attr: src }
+  # The line is the label and the name, in brackets on the newer pages and before a colon on the older.
+  authors:
+    css: ".entry-content p:-soup-contains('Author')"
+    pipe: [text, trim, { regex: { pattern: '(?s)^\W*Author(?: & Artist)?\s*[:：\]]\s*(.+)$' } }, trim]
+  tags:
+    css: ".entry-content p:-soup-contains('Genre')"
+    pipe: [text, trim, { regex: { pattern: '(?s)^\W*Genres?\s*[:：\]]\s*(.+)$' } }, { split: "," }, drop_empty, unique]
+  # The page has no element for the synopsis. It is what is left of the page without the picture, the
+  # lines of details, the headings in brackets and the lists of links.
+  synopsis:
+    css: .entry-content
+    pipe:
+      - strip_css: ["#jp-post-flair", ".sharedaddy", "script", "figure", "hr", "p:has(a)", "ul:has(a)", "ol:has(a)"]
+      - strip_matching: { pattern: '(?i)^\W*(?:alt\.? names?|other names?|author(?: & artist)?|(?:raw )?source|raws|genres?)\s*[:：\]]', tags: [p] }
+      - strip_matching: { pattern: '(?i)^\W*(?:synopsis|releases|chapter directory)\W*$', tags: [p] }
+      - unwrap: [a, span]
+      - paragraphs
+
+toc:
+  items:
+    # Only the posts of this blog are chapters. A page also links to the raws, to other projects and,
+    # for a novel that moved, to the site that carries on with it.
+    css: ".entry-content a[href*='//mandarinmikan.wordpress.com/20']"
+    fields:
+      url: { attr: href, pipe: [{ regex: { pattern: '^(https?://mandarinmikan\.wordpress\.com/\d{4}/\d{2}/\d{2}/[^/?#]+/?)$' } }] }
 
 chapter:
   body:
     pipe:
-      - strip_css: [".sharedaddy", "#jp-post-flair", ".jp-relatedposts"]
+      # The line of links at the top and the bottom of a post names the project page, which the base does not know.
       - strip_matching: { pattern: '(?i)^(?:\W*(?:previous chapter|project page|next chapter)\W*)+$', tags: [p, div, h1, h2, h3, h4, h5, h6] }
-      - unwrap: [a, abbr, acronym, label, span, time]
-      - paragraphs
+      - clean_body

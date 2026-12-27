@@ -41,11 +41,12 @@ CONTROLS = re.compile(r"<(select|option|textarea|input|form|button|nav|iframe)\b
 PARAGRAPH = re.compile(r"<p\b[^>]*>(.*?)</p>", re.IGNORECASE | re.DOTALL)
 
 #: The whole line is words a link to another chapter is made of. Quotes, `!` and `?` rule a line
-#: out, so that somebody saying "Next!" is not taken for one.
+#: out, so that somebody saying "Next!" is not taken for one. An underscore between two links joins
+#: their words, and `\b` sees no edge there, so the edges are spelled out.
 NAVIGATION = re.compile(
-    r"(?=.*\b(?:prev(?:ious)?|next|toc|table of contents?|chapter list)\b)"
+    r"(?=.*(?<![^\W_])(?:prev(?:ious)?|next|toc|table of contents?|chapter list)(?![^\W_]))"
     r"(?:[^\w\"“”‘’'!?]|_|(?:prev(?:ious)?|next|toc|table of contents?|index|home|main|page|list"
-    r"|all|back|last|chapters?|ch|post)\b)+",
+    r"|all|back|last|chapters?|ch|post)(?![^\W_]))+",
     re.IGNORECASE,
 )
 LABEL = re.compile(

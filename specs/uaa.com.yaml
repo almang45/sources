@@ -1,0 +1,37 @@
+# UAA. The novel page and its chapter list are open. Each chapter is marked for visitors or for
+# members, and a member's chapter shows a visitor its opening lines and a notice. The login is
+# the site's own `token` cookie, in hooks/sites/uaa.com.py, which also says how to give one.
+spec: 1
+base_url: https://www.uaa.com/
+language: zh
+
+hooks:
+  login: hooks/sites/uaa.com.py
+  toc.items: hooks/sites/uaa.com.py
+  toc.volumes: hooks/sites/uaa.com.py
+  chapter.request: hooks/sites/uaa.com.py
+  chapter.body: hooks/sites/uaa.com.py
+
+novel:
+  # The class of the heading changes with the length of the title.
+  title: { css: ".nd-info h1" }
+  authors: { css: a.nd-author__lk, all: true }
+  synopsis: { css: p.nd-synopsis }
+  tags:
+    css: "#ndTags a.nd-pill"
+    all: true
+    # A tag ends in the number of novels that carry it.
+    pipe: [{ strip_tags: [em] }, text, { strip_prefix: "#" }, trim]
+  status: { css: ".nd-cover__st .nd-tag" }
+
+toc:
+  request: { page: novel }
+
+chapter:
+  body:
+    css: ".reader-chapseg .reader-body"
+    pipe:
+      # Every paragraph ends in a button with the number of its comments.
+      - strip_tags: [button]
+      - unwrap: [a, span]
+      - paragraphs

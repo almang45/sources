@@ -9,7 +9,9 @@ search:
     title: { css: "img", attr: alt }
     url: { attr: href }
 
-novel: {}
+novel:
+  # The tags are links in the page and are not in its metadata.
+  tags: { css: "div.detail-tag-item a span", all: true }
 
 toc:
   request:
@@ -18,13 +20,19 @@ toc:
     # The container holds the list twice, ascending then descending, for the site's order
     # toggle. Naming the first of the two blocks is what keeps every chapter from arriving
     # again in reverse.
-    css: "div.episodes-info:nth-of-type(2) > a[href]"
+    # On the web the site opens only the first five episodes whole and cuts every later one
+    # short, keeping the rest for its app. The page marks all of them as free and gives a cut
+    # episode the same row as a whole one, so the limit is a rule of the site and is counted here.
+    css: "div.episodes-info:nth-of-type(2) > a[href]:nth-of-type(-n+5)"
     fields:
       title: { css: "span.episode-item-title" }
       url: { attr: href }
 
 chapter:
   body:
-    # Past the free episodes the text stops after some 2,000 characters, with a notice below it.
-    # The list does not say which episodes those are, so they are left empty and fail.
+    # A cut episode has a notice below its text. Should the site open fewer than five, those
+    # are left empty and fail, which is better than a chapter that stops in the middle.
     css: ":not(:has(> .content-truncation-cta)) > div.watch-chapter-detail"
+    # A whole episode ends with two lines of the site's own, a rights notice and an advert
+    # for its app.
+    pipe: [{ strip_css: ["p.watch-page-copyright-content"] }, paragraphs]

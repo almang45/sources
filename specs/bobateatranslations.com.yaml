@@ -6,5 +6,8 @@ chapter:
   body:
     css: "div.content-holder"
     pipe:
-      - strip_matching: { pattern: '(?i)^Original translation is from bobateatranslation|^[^a-z]*(?:chapter \d+|table of contents|\W)+$', tags: [p] }
+      # Every chapter ends with a button that is only a picture.
+      - strip_css: ["a[href*='patreon.com']"]
+      # A line of the story may be nothing but dots or dashes, so the navigation line has to name a chapter or the contents.
+      - strip_matching: { pattern: '(?i)^Original translation is from bobateatranslation|^[^a-z]*(?:(?:chapter \d+|table of contents)[^a-z]*)+$', tags: [p] }
       - clean_body

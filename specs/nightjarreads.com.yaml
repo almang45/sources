@@ -6,6 +6,12 @@ novel:
   title: { css: "h1" }
   cover: { css: "div[class*='aspect-[2/3]'] > img.object-cover", attr: [data-src, src] }
   authors: { css: "dt:-soup-contains('Author') + dd" }
+  tags: { css: "a[href*='/browse?genre=']", all: true }
+  # The description the metadata chain finds first is the site's own, the same on every novel.
+  synopsis:
+    css: "div.leading-relaxed > p"
+    fallback:
+      - { css: "meta[name=description]", attr: content }
 
 toc:
   request:

@@ -5,6 +5,8 @@ language: en
 novel:
   title: { css: "h1" }
   synopsis: { css: "#expand_content" }
+  # The page links two genres and names all of them here.
+  tags: { css: "meta[name=keywords]", attr: content, pipe: [{ split: "," }] }
 
 toc:
   request: { page: novel }

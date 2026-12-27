@@ -20,4 +20,7 @@ toc:
       url: { attr: href }
 
 chapter:
-  body: { css: "div.reader-content" }
+  body:
+    css: "div.reader-content"
+    # Every chapter opens and closes with the site's rights notice, in a paragraph only a screen reader shows.
+    pipe: [{ strip_css: ["p.sr-only"] }, { unwrap: [a, span] }, paragraphs]

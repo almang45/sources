@@ -6,6 +6,11 @@ language: en
 chapter:
   body:
     pipe:
-      - strip_matching: { pattern: '(?i)^Read at:|^\W*previous chapter\W*next chapter\W*$', tags: [p, div, span] }
-      - unwrap: [a, abbr, acronym, label, span, time]
-      - paragraphs
+      - strip_matching: { pattern: '(?i)^Read at:|^\W*previous chapter[\W_]*next chapter\W*$', tags: [p, div, span] }
+      # The base's steps end by removing the rows of chapter links, which are a list or two links joined by "_".
+      - clean_body
+      # The line that names the blog is loose text at the top of a post, so only the finished paragraph holds it.
+      # The release days are announced the same way.
+      - replace: { pattern: '(?is)<p>(?:<[^>]*>|[\s(])*(?:Read at|Update Schedule):(?:(?!</p>).)*</p>', with: "" }
+      # A rule of dashes fences the story off from those lines, and is left behind at either end.
+      - replace: { pattern: '\A(?:\s*<p>(?:<(?!/?p\b|img\b)[^>]*>|[\s_-])*</p>)+|(?:<p>(?:<(?!/?p\b|img\b)[^>]*>|[\s_-])*</p>\s*)+\Z', with: "" }

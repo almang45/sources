@@ -48,4 +48,8 @@ chapter:
     render: true
     wait_for: "[data-zh-skip] > :is(p, [data-indent-line])"
   # Some novels come in paragraphs, and some line by line in `div`s with that attribute.
-  body: { css: "[data-zh-skip]:has(> :is(p, [data-indent-line]))" }
+  body:
+    css: "[data-zh-skip]:has(> :is(p, [data-indent-line]))"
+    # Each answer carries a long run of characters with no width in the middle of a sentence, different
+    # every time: a mark of who asked for it. It is no part of the story.
+    pipe: [{ unwrap: [a, span] }, paragraphs, { replace: { pattern: '[\u200b-\u200f\u2060-\u2064\ufeff]{8,}', with: "" } }]

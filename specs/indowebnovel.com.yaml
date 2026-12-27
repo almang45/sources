@@ -21,14 +21,23 @@ toc:
     get: "{novel_url}"
   items:
     css: "ul.series-chapterlists a[href]"
+    # The list is newest first, and a prologue added late stands above the newest chapter. Every other
+    # row has the same number here and keeps its place. The prologue has none, so it sorts to the end,
+    # which is the start once the list is reversed. A later volume's prologue stays where it is.
+    sort_by: place
     reverse: true
     fields:
+      place:
+        attr: title
+        pipe:
+          - replace: { pattern: "(?i)^(?!.*\\bvol).*\\bprolog(?:ue)?\\b.*$", with: "" }
+          - replace: { pattern: "^.+$", with: "1" }
       # The link is titled with the novel's name before the chapter and the language after it.
       title:
         attr: title
         pipe:
           - collapse_spaces
-          - replace: { pattern: "^.*?(?=\\bChapter \\d)|\\s*Bahasa Indonesia\\s*$", with: "" }
+          - replace: { pattern: "^.*?(?=\\b(?:Chapter \\d|Prolog(?:ue)?\\b|Epilog(?:ue)?\\b))|\\s*Bahasa Indonesia\\s*$", with: "" }
       url: { attr: href }
 
 chapter:

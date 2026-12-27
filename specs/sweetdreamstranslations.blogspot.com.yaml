@@ -1,11 +1,48 @@
-extends: base/blogger.yaml
+# A Blogger blog where a novel is one post: the cover, the summary, the genres and a link to every
+# chapter. It does not extend base/blogger.yaml, because the labels here are genres and statuses,
+# and a chapter post has no label and no title.
 spec: 1
 base_url: https://sweetdreamstranslations.blogspot.com/
 language: en
 
+# Blogger answers a burst of requests with 429. One request a second keeps it answering.
+rate_limit: 1
+
+novel:
+  title: { css: ".post-title" }
+  # The picture in the post, because the one in the metadata is cropped to a banner.
+  cover: { css: ".post-body img", attr: src }
+  # The post names no author. The person in the metadata is the owner of the blog, who translates.
+  translators: { css: 'script[type="application/ld+json"]', json: author.name }
+  # The genres are the list items that are plain text. A list of side stories holds links or bold text.
+  tags: { css: ".post-body li:not(:has(a, b))", all: true }
+  # The summary has no element of its own. It is what is left of the post without the cover, the
+  # genres, the chapter links and the headings, which are all bold. A line of dashes divides the parts.
+  synopsis:
+    css: ".post-body"
+    pipe:
+      - strip_css: [a, ul, b]
+      - unwrap: [span, u]
+      - paragraphs
+      - replace: { pattern: '<p>\s*-{5,}\s*</p>', with: "" }
+
+toc:
+  request: { page: novel }
+  items:
+    # A chapter is a post or a static page of this blog. The only other link is the cover's.
+    css: ".post-body a[href*='sweetdreamstranslations.blogspot.com/']:not(:has(img))"
+    fields:
+      title: {}
+      url: { attr: href }
+
 chapter:
   body:
+    css: ".post-body"
     pipe:
-      - strip_matching: { pattern: '(?i)^(?:plot summary|genre|side story chapters|chapter''s):?$|^(?:side story )?ch[.,]\s?\d+|^(?:fantasy|comedy|drama|romance|slice of life|josei|shoujo)$|^-{5,}$', tags: [p, div, li, a] }
-      - unwrap: [a, abbr, acronym, label, span, time]
+      # A chapter opens with a trail of links back to the novel and closes with "Back" and "Next",
+      # in a paragraph, a div or a heading. The story never links to this blog, so the innermost
+      # block around such a link is one of those.
+      - strip_css:
+          - ":is(p, div, h1, h2, h3):has(a[href*='sweetdreamstranslations.blogspot.com']):not(:has(p, div, h1, h2, h3))"
+      - unwrap: [a, span]
       - paragraphs

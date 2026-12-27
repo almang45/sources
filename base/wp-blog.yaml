@@ -43,7 +43,7 @@ pipes:
     # The same line where it is no paragraph of its own: a row of buttons, a `nav`, or loose text
     # beside the story. By now it is one, whatever it was. A picture in it keeps it.
     - replace:
-        pattern: '(?is)<p>(?=(?:(?!</p>).)*\b(?:previous|prev|next|toc|table of contents?|index|main page|home page|chapters?)\b)(?:<(?!/?p\b|img\b)[^>]*>|<(?=\s)|&\w+;|[^\w<&"“”‘’''!?]|_|(?:previous|prev|back|last|next|toc|table of contents?|contents?|index|glossary|main|home|page|list|all|chapters?|ch|end|novelupdates)\b)+</p>'
+        pattern: '(?is)<p>(?=(?:(?!</p>).)*(?<![^\W_])(?:previous|prev|next|toc|table of contents?|index|main page|home page|chapters?)(?![^\W_]))(?:<(?!/?p\b|img\b)[^>]*>|<(?=\s)|&\w+;|[^\w<&"“”‘’''!?]|_|(?:previous|prev|back|last|next|toc|table of contents?|contents?|index|glossary|main|home|page|list|all|chapters?|ch|end|novelupdates)(?![^\W_]))+</p>'
         with: ""
 
 chapter:

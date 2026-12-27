@@ -3,10 +3,19 @@ spec: 1
 base_url: https://dasuitl.com/
 language: en
 
+# Every novel here is filed under one parent category, so a novel is a category that has a parent,
+# and the parent itself is only the shelf.
+search:
+  fields:
+    parent: { json: parent, pipe: [{ reject: { pattern: "^0$" } }] }
+
 chapter:
   body:
     pipe:
-      - strip_css: [".sharedaddy", "#jp-post-flair", ".jp-relatedposts"]
+      # On the first and the last chapter one of the buttons is no link, and it would stay as a word.
+      - strip_css: [".sharedaddy", "#jp-post-flair", ".jp-relatedposts", "nav[aria-label='Chapter navigation']"]
       - strip_matching: { pattern: '(?i)^source$|^https?://\S+$|^\W*(?:next|toc|previous|\|)\W*(?:(?:next|toc|previous)\W*)*$', tags: [p, a, div, li] }
       - unwrap: [a, abbr, acronym, label, span, time]
       - paragraphs
+      # The request for donations, with the dashes that set it apart. A dash alone elsewhere is the story's.
+      - replace: { pattern: '(?:<p>\s*[–-]\s*</p>\s*)*<p>\s*If you enjoy our content[^<]*</p>', with: "" }

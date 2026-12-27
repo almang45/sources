@@ -4,6 +4,8 @@ language: en
 
 novel:
   title: { css: "h1" }
+  # The genre chips carry no class or address of their own, so they are read from the page's data.
+  tags: { css: 'script[type="application/ld+json"]:-soup-contains("genre")', json: genre }
 
 toc:
   request: { page: novel }

@@ -4,14 +4,31 @@ language: en
 
 novel:
   title: { css: "h1#firstHeading" }
+  # The synopsis has no box of its own: it is the paragraphs between its heading and the next one.
+  synopsis:
+    css: ".mw-parser-output > h2:-soup-contains('Synopsis') ~ p:not(h2:-soup-contains('Synopsis') ~ h2 ~ p)"
+    all: true
+    pipe: [lines_to_html]
 
 toc:
   request: { page: novel }
   items:
-    css: ".mw-parser-output li a[href*='title='][href*='Volume'], .mw-parser-output dd a[href*='title='][href*='Volume'], .mw-parser-output p a[href*='title='][href*='Volume']"
+    # Links to pages that were never written are left out. So is the news section, wherever it sits: it links
+    # the newest chapters a second time, out of order. It runs from its heading to the next heading of its rank.
+    css: ".mw-parser-output :is(li, dd, p) a[href*='title=']:not(.new, .external):not(h2:has([id$='Updates'], [id$='News']) ~ :not(h2:has([id$='Updates'], [id$='News']) ~ h2 ~ *) a)"
     fields:
       title: {}
-      url: { attr: href }
+      url:
+        attr: href
+        pipe:
+          # A chapter is a page under the project's own prefix, so its address has a colon after the prefix, or
+          # it is named by volume. A side series may do neither and end in a short volume and chapter mark such
+          # as v1c2. Any other address is a page about the project, or another project.
+          - reject: { pattern: '^(?!.*(?:title=[^&#]*:|Volume|_v\d+[a-z]\d*$))' }
+          # The wiki's own namespaces have a colon too: staff pages, files, categories and the like.
+          - reject: { pattern: '(?i)title=(?:User|File|Image|Media|Category|Template|Help|Special|Talk|Project|Baka-Tsuki|MediaWiki)(?:_talk)?:' }
+          # So do a project's pages for its translators, which hold no story.
+          - reject: { pattern: '(?i)title=[^:&#]*:_?(?:Registration|Guidelines?|Series_Overview)(?![a-z])' }
 
 chapter:
   body:

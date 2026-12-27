@@ -3,9 +3,24 @@ spec: 1
 base_url: https://mattreadingtranslations.com/
 language: en
 
+toc:
+  # The base's request with the excerpt added, which is the only small field that tells the two kinds apart.
+  request:
+    get: "{origin}/wp-json/wp/v2/posts?categories={vars.category_id}&per_page=100&page=1&orderby=date&order=asc&_fields=link,title,content.protected,excerpt.rendered"
+    paginate:
+      url: "{origin}/wp-json/wp/v2/posts?categories={vars.category_id}&per_page=100&page={page}&orderby=date&order=asc&_fields=link,title,content.protected,excerpt.rendered"
+  items:
+    require: [unlocked, open]
+    fields:
+      # The newest chapters are for paying members. A plugin replaces their text with a request to join, and the
+      # API does not call them protected, so the base's own test lets them through.
+      open: { json: "excerpt.rendered", pipe: [parse_html, text, trim, { reject: { pattern: "(?i)^To view this content, you must be a member" } }] }
+
 chapter:
   body:
     pipe:
       - strip_css: [".sharedaddy", "#jp-post-flair", ".jp-relatedposts"]
-      - strip_matching: { pattern: '(?i)^Hope you enjoyed this chapter|^Join my Discord|^\W*TL Notes\W*$', tags: [p, div, strong, em, h1, h2, h3, h4, h5, h6] }
+      - strip_matching: { pattern: '(?i)^Hope you enjoyed this chapter|^If you want to support me or give me feedback|^Join my Discord|^\W*TL Notes\W*$', tags: [p, div, strong, em, h1, h2, h3, h4, h5, h6] }
       - clean_body
+      # The same lines where they share one paragraph, split by a line break: they are lines of their own only now.
+      - replace: { pattern: '(?i)(?:<p>[^\w<]*TL Notes[^\w<]*</p>\s*)?<p>\s*(?:Hope you enjoyed this chapter|Tired of seeing Ads|If you want to support me or give me feedback|Join my Discord)[^<]*</p>', with: "" }

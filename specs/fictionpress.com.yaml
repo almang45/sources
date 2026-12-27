@@ -14,6 +14,16 @@ novel:
   cover: { css: "#profile_top img.cimage", attr: [data-original, src] }
   authors: { css: '#profile_top a[href*="/u/"], #content a[href*="/u/"]' }
   synopsis: { css: "#profile_top > div.xcontrast_txt" }
+  # The genres are the third part of the line of details, where a story has any: "Fantasy/Adventure".
+  # One genre has a stroke in its own name, so it is set aside while the others are parted.
+  tags:
+    css: "#profile_top span.xgray"
+    pipe:
+      - text
+      - regex: { pattern: '^Rated: [^-]+ - [^-]+ - (?![A-Za-z]+:)([A-Za-z/ -]+?) - [A-Za-z]+:' }
+      - replace: { pattern: 'Hurt/Comfort', with: 'Hurt+Comfort' }
+      - split: "/"
+      - replace: { pattern: 'Hurt\+Comfort', with: 'Hurt/Comfort' }
 
 toc:
   request:

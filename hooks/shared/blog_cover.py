@@ -97,7 +97,16 @@ def _on_wordpress(document: Any, session: Any) -> str:
         or _on_introduction(posts)
         or _shared([post.picture] for post in posts)
         or _in_chapters(posts)
+        or _around_a_chapter(posts, partial(_wordpress_page, session))
     )
+
+
+def _around_a_chapter(posts: list[Post], read: Callable[[str], Any]) -> str:
+    """The cover on a contents page that only the theme links to, which the API leaves out of a post."""
+    if not posts:
+        return ""
+    first = posts[0]
+    return _on_contents_page([first._replace(body=read(first.link))], read)
 
 
 def _on_blogger(ctx: Any) -> str:

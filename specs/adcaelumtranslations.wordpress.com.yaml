@@ -2,6 +2,12 @@ spec: 1
 extends: base/wpcom-category.yaml
 base_url: https://adcaelumtranslations.wordpress.com/
 
+# Every novel here is filed under one parent category, so a novel is a category that has a parent,
+# and the parent itself is only the shelf.
+search:
+  fields:
+    parent: { json: parent, pipe: [{ reject: { pattern: "^0$" } }] }
+
 chapter:
   body:
     pipe:

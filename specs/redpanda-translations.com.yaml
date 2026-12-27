@@ -5,6 +5,11 @@ base_url: https://redpanda-translations.com/
 novel:
   authors: { css: "a[href*='/writer/']" }
 
+# The list is already oldest first here, which the base expects the other way round.
+toc:
+  items:
+    reverse: false
+
 chapter:
   body:
     pipe:

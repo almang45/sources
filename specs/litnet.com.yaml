@@ -16,6 +16,21 @@ search:
 novel:
   title: { css: "h1" }
   authors: { css: "title", pipe: [{ regex: { pattern: "автора ([^|]+?) [|]" } }] }
+  # The genres stand in the rating block, the first with the book's place before its name, and the
+  # tags are the links to a tag's own page.
+  tags:
+    css: ".main-genre__name-text, .other-genre__name, a[href*='/ru/tag/']"
+    all: true
+    pipe: [{ replace: { pattern: '^\s*\d+\s*[\u2013-]\s*', with: "" } }, trim, unique]
+  # Some authors put the word for free alone on the first line of the description. It says what
+  # the book costs on the site and nothing about the story.
+  synopsis:
+    css: ".lib-description__description"
+    attr: html
+    pipe:
+      - replace: { pattern: '^\s*Бесплатно\s*(<br\s*/?>\s*)+', with: "" }
+      - parse_html
+      - paragraphs
 
 toc:
   request:
@@ -24,10 +39,28 @@ toc:
   items:
     css: "select[name='chapter'] option[value]"
     fields:
-      id: { attr: value }
+      chapter_id: { attr: value }
       title: {}
-      url: "{origin}/ru/reader/{vars.book}?c={item.id}"
+      url: "{origin}/ru/reader/{vars.book}?c={item.chapter_id}"
 
 chapter:
-  # The page of a paid chapter offers the book for sale and has no text.
-  body: { css: ".reader-text" }
+  request:
+    # The reader page holds only the first page of a chapter, and its script asks for every page
+    # with this call. The call reads the chapter and the page from the body alone. They are in the
+    # address as well so that each page has an address of its own.
+    post: "{origin}/reader/get-page?c={chapter.chapter_id}&p={page}"
+    payload: { chapterId: "{chapter.chapter_id}", page: "{page}" }
+    headers: { x-requested-with: XMLHttpRequest }
+    # A page past the end is answered with the first page again, so the count has to be the site's.
+    paginate: { last: { json: totalPages } }
+  # A paid chapter answers with status 0 and a notice in place of the text. The pattern matches
+  # only an answer with status 1, so a chapter that cannot be read stays empty.
+  body:
+    regex: '^\s*(?=\{\s*"status"\s*:\s*1\b)'
+    json: data
+    pipe:
+      # A page ends with a long run of characters that have no width, which would stand as an
+      # empty paragraph in the middle of the chapter.
+      - replace: { pattern: '[\u200b-\u200d\ufeff]{4,}', with: "" }
+      - parse_html
+      - paragraphs
