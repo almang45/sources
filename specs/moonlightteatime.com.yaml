@@ -4,6 +4,8 @@ base_url: https://moonlightteatime.com/
 language: en
 
 hooks:
+  login: hooks/sites/moonlightteatime.com.py
+  toc.request: hooks/sites/moonlightteatime.com.py
   chapter.body: hooks/shared/next_flight.py
 
 vars:
@@ -17,9 +19,8 @@ novel:
   authors: { json: novel.author }
   synopsis: { json: novel.synopsis }
 
+# The list is asked for in hooks/sites/moonlightteatime.com.py, which adds the reader's token.
 toc:
-  request:
-    get: "https://moonlight-teatime-production.up.railway.app/api/novels/{vars.slug}/chapters"
   items:
     json: chapters
     reverse: true
@@ -28,7 +29,13 @@ toc:
       number: { json: chapter_number }
       name: { json: title }
       # Chapters with a coin price show a purchase box instead of the text.
-      free: { json: coin_price, pipe: [{ regex: { pattern: "^(0)$" } }] }
+      free:
+        json: coin_price
+        pipe: [{ regex: { pattern: "^(0)$" } }]
+        # Of a chapter with a price, the site says whether the reader may open it anyway.
+        fallback:
+          - { json: is_purchased, pipe: [{ regex: { pattern: "(?i)^(true)$" } }] }
+          - { json: free_access, pipe: [{ regex: { pattern: "(?i)^(true)$" } }] }
       title: "Chapter {item.number}: {item.name}"
       url: "{origin}/novel/{vars.slug}/chapter-{item.number}"
 

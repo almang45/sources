@@ -3,6 +3,9 @@ spec: 1
 base_url: https://www.pixiv.net/
 language: ja
 
+hooks:
+  login: hooks/sites/pixiv.net.py
+
 vars:
   series: { on: url, regex: "/novel/series/(\\d+)" }
 

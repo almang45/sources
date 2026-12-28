@@ -2,6 +2,10 @@ spec: 1
 base_url: https://azurechronicles.com/
 language: en
 
+hooks:
+  login: hooks/sites/azurechronicles.com.py
+  chapter.body: hooks/sites/azurechronicles.com.py
+
 novel:
   title: { css: "h1" }
   status: { css: 'a.ac-meta-chip[href*="/status/"]' }

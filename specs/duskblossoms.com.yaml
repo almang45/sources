@@ -2,9 +2,14 @@ spec: 1
 extends: base/madara.yaml
 base_url: https://duskblossoms.com/
 
+hooks:
+  login: hooks/sites/duskblossoms.com.py
+  chapter.body: hooks/sites/duskblossoms.com.py
+
 toc:
   items:
-    css: "li.wp-manga-chapter.free-chap a"
+    # `premium-block` is on the premium chapters that the reader has not bought.
+    css: "li.wp-manga-chapter.free-chap a, li.wp-manga-chapter.premium:not(.premium-block) a"
 
 chapter:
   body:

@@ -5,6 +5,10 @@ language: en
 # The archive answers 429 to anything quicker, and keeps answering it for minutes.
 rate_limit: 0.5
 
+hooks:
+  login: hooks/sites/archiveofourown.org.py
+  check_response: hooks/sites/archiveofourown.org.py
+
 vars:
   work: { on: url, regex: "/works/(\\d+)" }
 

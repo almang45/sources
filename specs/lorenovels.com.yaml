@@ -5,6 +5,10 @@ spec: 1
 base_url: https://lorenovels.com/
 language: en
 
+hooks:
+  login: hooks/sites/lorenovels.com.py
+  chapter.body: hooks/sites/lorenovels.com.py
+
 vars:
   slug: { on: url, regex: "lorenovels\\.com/([^/?#]+)" }
 
@@ -27,7 +31,13 @@ toc:
     reverse: true
     require: [open]
     fields:
-      open: { css: description, pipe: [text, { reject: { pattern: "(?i)logged in to view this content" } }] }
+      # The first is for a visitor. The others are for an account whose membership is too low or
+      # has ended, in the words of the site's membership plugin.
+      open:
+        css: description
+        pipe:
+          - text
+          - { reject: { pattern: "(?i)logged in to view this content|not permitted for your membership level|your account has expired" } }
       title: { css: title }
       # Read as HTML, `<link>` holds nothing. The address of the comments is the chapter's own.
       url: { css: comments, pipe: [{ regex: { pattern: "https?://[^#]+" } }] }

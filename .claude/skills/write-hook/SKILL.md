@@ -51,6 +51,9 @@ If a base needs the hook, put it in `hooks/shared/` and bind it in the base.
 - When the login is a cookie of the site, add a `BROWSER_LOGIN` dictionary with a `url`, a `cookie` and a
   `username` to the file of the `login` hook, as `hooks/sites/uaa.com.py` does. The lncrawl app then opens a
   browser there for the reader, and gives the hook that username with the cookie's value as the password.
+- `hooks/lib/cookie_login.py` writes both dictionaries for such a site, checks what the reader gave, and sends the
+  cookie with every page of the crawl. For a WordPress site use `hooks/lib/wordpress_login.py` as well, which says
+  how to find the cookie's name. `hooks/sites/eternalune.com.py` uses both.
 - Some sites keep a token in local storage instead. Give `storage`, how its key starts, and `field`, its name in
   the JSON kept there, in place of `cookie`, as `hooks/sites/wuxiaworld.com.py` does. The `url` must be on the
   subdomain that keeps it.

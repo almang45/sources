@@ -2,3 +2,7 @@ extends: base/wordpress.yaml
 spec: 1
 base_url: https://eternalune.com/
 language: en
+
+hooks:
+  login: hooks/sites/eternalune.com.py
+  chapter.body: hooks/sites/eternalune.com.py

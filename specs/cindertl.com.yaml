@@ -3,6 +3,11 @@ spec: 1
 base_url: https://www.cindertl.com/
 language: en
 
+hooks:
+  login: hooks/sites/cindertl.com.py
+  toc.request: hooks/sites/cindertl.com.py
+  chapter.body: hooks/sites/cindertl.com.py
+
 vars:
   slug: { on: url, regex: "/novels?/([^/?#]+)" }
   novel_id: { on: novel, json: novel.id }
@@ -15,17 +20,20 @@ novel:
   authors: { json: novel.author_name }
   synopsis: { json: novel.synopsis, pipe: [parse_html, paragraphs] }
 
+# The list is asked for in hooks/sites/cindertl.com.py, which marks what the reader's account opens.
 toc:
-  request:
-    get: "{origin}/api/chapters/published/{vars.novel_id}"
   items:
     json: chapters
     require: [free]
     fields:
       chapter_id: { json: id }
       number: { json: chapter_number }
-      # A premium chapter answers with a login message, so only free ones are listed.
-      free: { json: is_premium, pipe: [{ regex: { pattern: "^(0)$" } }] }
+      # A visitor gets only the first lines of a premium chapter, so those are not listed.
+      free:
+        json: is_premium
+        pipe: [{ regex: { pattern: "^(0)$" } }]
+        fallback:
+          - { json: opened }
       title: { json: title }
       url: "{origin}/read/{vars.slug}/{item.number}"
 

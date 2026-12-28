@@ -2,6 +2,10 @@ spec: 1
 extends: base/wordpress.yaml
 base_url: https://citrusaurora.com/
 
+hooks:
+  login: hooks/sites/citrusaurora.com.py
+  chapter.body: hooks/sites/citrusaurora.com.py
+
 chapter:
   body:
     pipe:
