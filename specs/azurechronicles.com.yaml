@@ -6,15 +6,33 @@ hooks:
   login: hooks/sites/azurechronicles.com.py
   chapter.body: hooks/sites/azurechronicles.com.py
 
+vars:
+  novel_id: { regex: "'novel_id', '(\\d+)'" }
+  nonce: { regex: "\\bnonce: '(\\w+)'" }
+
 novel:
   title: { css: "h1" }
   status: { css: 'a.ac-meta-chip[href*="/status/"]' }
 
 toc:
-  request: { page: novel }
+  request:
+    # The novel page holds only the newest 100 chapters, which can all be locked. Nothing falls back
+    # to it, because that would drop the older chapters without a word. The site ignores the page in
+    # the address, which is only there to tell the pages apart in a recording.
+    post: "{origin}/wp-admin/admin-ajax.php?page={page}"
+    payload:
+      action: ac_novel_chapter_page
+      nonce: "{vars.nonce}"
+      novel_id: "{vars.novel_id}"
+      chapter_page: "{page}"
+      order: ASC
+    # A page past the end answers with the last one again, so a walk until empty never stops.
+    paginate: { last: { json: data.max_pages } }
   items:
-    css: "a[href*='/chapter-']:not([id]):not(:has(svg, .locked, [class*='lock']))"
-    reverse: true
+    json: data.html
+    # The icon is a padlock, or a countdown on a chapter that is free within a day. The site takes
+    # both marks off a chapter once the account has unlocked it.
+    css: ".chapter-row a:not([data-ac-locked], :has([data-ac-access-icon]))"
     fields:
       title: { css: "span" }
       url: { attr: href }

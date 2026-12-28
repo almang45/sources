@@ -1,8 +1,8 @@
 """Azure Chronicles' sign-in, for the chapters that an account has unlocked.
 
-The novel page lists every chapter, with a padlock on those that are locked, which the spec leaves
-out. The site's own script takes the padlock off a chapter once it is unlocked. The login is a
-cookie, and YAML cannot build a request from a login.
+The site lists every chapter, with a mark on those that are locked, which the spec leaves out. The
+site's own script takes the mark off a chapter once it is unlocked. The login is a cookie, and YAML
+cannot build a request from a login.
 
 A chapter that is still locked fails with that as the reason. Nothing here spends coins.
 """
