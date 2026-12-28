@@ -1,48 +1,47 @@
 name: Validate
 
+# Everything a change has to pass, in parts that run at the same time. Release and Publish call this
+# file, so what reaches the apps has passed the same checks as a pull request.
+#
+# Each check is a task in pyproject.toml, and `poe all` runs them all on your own computer.
 on:
   pull_request:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
+# The name is the caller's when another workflow calls this, so that a push to main does not cancel
+# the checks of a release.
 concurrency:
-  group: validate-${{ github.ref }}
+  group: validate-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  validate:
+  definitions:
     name: Specs, layout and schema
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
 
-      # The interpreter comes from .python-version, which names the floor rather than the newest
-      # release. A hook has to run on the oldest Python lncrawl-sourcelib supports, and the floor
-      # is where a spelling newer than 3.11 shows up.
-      - uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-
-      # Every tool the gates need is a dev dependency, so the task list in pyproject.toml is the
-      # same one a contributor runs. Deliberately no lncrawl: the definitions repository validates
-      # itself, which is the whole point of keeping the interpreter in its own package.
-      #
-      # The interpreter is the one in uv.lock, so a release of it cannot fail a pull request that
-      # touched neither.
-      - name: Install the tools
-        run: uv sync
-
-      # These read only the committed schema and the tree, without the interpreter.
       - run: uv run poe lint
       - run: uv run poe layout
       - run: uv run poe schema
+      - run: uv run poe schema-current
 
-      # The two scripts a release runs and nothing else does. Without this, a mistake in either is
-      # first seen when a tag has been pushed and publishing fails.
+      # --strict in the task fails it when no document was found, so a wrong path cannot pass.
+      - run: uv run poe check
+
+      # The checks above use the interpreter in uv.lock. Installed apps have an older one, and a spec
+      # it cannot read is a site they lose.
+      - run: uv run poe compat
+
+      # Only publishing runs these two scripts, and there a mistake shows after the tag is made.
       - name: Build what a release publishes
         run: |
           uv run python .github/scripts/build_manifest.py -o "$RUNNER_TEMP/manifest.json"
@@ -51,25 +50,17 @@ jobs:
             --release test \
             -o "$RUNNER_TEMP/index.html"
 
-      # `poe check` passes --strict, which fails when the checker found nothing. That catches a
-      # wrong path, a wrong working directory or a broken glob silently validating zero documents.
-      #
-      # `poe fixtures` replays recorded pages offline, so a pull request cannot be failed by a site
-      # being slow or by a rate limit. Fixtures test the spec; the nightly health sweep tests the
-      # site, and a green suite here does not mean a host is still alive.
-      #
-      # `poe bodies` reads the same recordings for a site's own menus and forms. A recording keeps
-      # only how long a chapter was, so without it those are recorded as correct and stay.
-      - name: Run the interpreter gates
-        run: uv run poe check && uv run poe fixtures && uv run poe bodies
-
-      # Also after a failure above, because each answers a question of its own.
-      - name: Assert the committed schema is what the model generates
-        if: ${{ !cancelled() }}
-        run: uv run poe schema-current
-
-      # The gates above use the interpreter in uv.lock. Installed apps have an older one, and a spec
-      # it cannot read is a site they lose.
-      - name: Assert the oldest supported app can read every spec
-        if: ${{ !cancelled() }}
-        run: uv run poe compat
+  # Offline, so a slow site or a rate limit cannot fail a pull request. This tests the specs. Whether
+  # a site is still there is what Health looks at.
+  recordings:
+    name: Recordings, part ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false # Each part finds its own sites, and all of them are worth knowing.
+      matrix:
+        part: [1, 2, 3] # Add a number for another machine. The parts share the work out themselves.
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: uv run poe fixtures --part ${{ matrix.part }}/${{ strategy.job-total }}

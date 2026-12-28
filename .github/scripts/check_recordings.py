@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Look for a site's own text in the recorded chapters.
+"""Read every recorded site again, offline, and say what is wrong.
 
-A recording keeps how long each chapter was and not what it said. So a body that brought the
+The first question is whether the spec still reads the recorded pages as it did when they were saved,
+which is what `sourcelib run replay` compares. The second is whether a chapter holds a site's own
+text. A recording keeps how long each chapter was and not what it said, so a body that brought the
 reader's menus or a login form along was recorded as correct, and passed every gate from then on:
 that is how the freewebnovel family came to print its font list in every chapter.
 
-This reads the recorded chapters again, offline, and looks for three things a story does not have:
+Reading the pages is what takes the time, so both are answered from one reading. The second looks
+for three things a story does not have:
 
 - a form control or a menu, whatever the language;
 - a line that is only a link or a label, such as `Next Chapter`, `Share this:` or `Password`;
@@ -25,10 +28,13 @@ import sys
 import warnings
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from typing import NamedTuple
 
 from bs4 import BeautifulSoup, MarkupResemblesLocatorWarning
+from parts import add_part
 from sourcelib import Interpreter, Repository
-from sourcelib.tools.fixtures import hosts, load
+from sourcelib.tools.fixtures import compare, hosts, load, path_for
+from sourcelib.tools.trial import summarise
 
 # A paragraph that is only an address is ordinary in a chapter: a translator's donation link is one.
 # It is read here as text, and the parser otherwise warns that it looks like something to fetch.
@@ -101,60 +107,95 @@ def _quoted(texts: list[str], most: int = 4) -> str:
     return shown if len(texts) <= most else f"{shown} and {len(texts) - most} more"
 
 
-def check(host: str) -> tuple[str, list[str], str]:
-    """One host: what was found, or why it could not be read."""
+class Result(NamedTuple):
+    """What one recording showed. Nothing in either list means that it is as it should be."""
+
+    host: str
+    #: What the spec reads differently now, or why it reads nothing.
+    changed: list[str]
+    #: What does not belong in a chapter.
+    junk: list[str]
+
+
+def check(host: str) -> Result:
+    """Read one recorded site again."""
     repository = Repository(ROOT)
-    recording = load(ROOT, host)
+    path = repository.spec_path(host)
+    if not path.exists():
+        return Result(host, [f"recorded, but specs/{path.name} is gone"], [])
+
     try:
-        spec = repository.read(repository.spec_path(host))
-        interpreter = Interpreter.load(spec, recording.fetcher(), root=ROOT)
+        recording = load(ROOT, host)
+        interpreter = Interpreter.load(repository.read(path), recording.fetcher(), root=ROOT)
         novel = interpreter.read_novel(recording.url)
-        wanted = {body["id"] for body in recording.expected.get("bodies") or []}
-        bodies = [
-            interpreter.download_chapter(novel, chapter).body
-            for chapter in novel.chapters
-            if chapter.id in wanted
-        ]
     except Exception as error:
-        # A recording that no longer replays is what `poe fixtures` reports.
-        return host, [], f"{type(error).__name__}: {error}"
-    return host, look(bodies), ""
+        return Result(host, [f"{type(error).__name__}: {error}"], [])
+
+    chapters = {chapter.id: chapter for chapter in novel.chapters}
+    bodies: list[str] = []
+    sampled, failures = [], []
+    for wanted in recording.expected.get("bodies") or []:
+        body = ""
+        try:
+            if chapter := chapters.get(wanted["id"]):
+                body = interpreter.download_chapter(novel, chapter).body or ""
+        except Exception as error:
+            failures.append(f"chapter {wanted['id']}: {type(error).__name__}: {error}")
+        bodies.append(body)
+        sampled.append({"id": wanted["id"], "characters": len(body)})
+
+    changed = compare(recording.expected, summarise(novel, sampled))
+    # A chapter that could not be read when it was recorded either is no change.
+    return Result(host, changed and changed + failures, look(bodies))
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.partition("\n")[0])
-    parser.add_argument("hosts", nargs="*", help="Hosts to read. Every recorded one by default")
+    parser.add_argument(
+        "names", nargs="*", metavar="HOST|SPEC", help="What to read. Every recorded site by default"
+    )
+    add_part(parser)
     options = parser.parse_args()
 
     expected = accepted()
     recorded = hosts(ROOT)
-    unknown = sorted(set(options.hosts) - set(recorded))
-    if unknown:
+    if not recorded:
+        print("no recordings found", file=sys.stderr)
+        return 1
+    asked = [Path(name).stem if name.endswith(".yaml") else name for name in options.names]
+    if unknown := sorted(set(asked) - set(recorded)):
         print(f"no recording for {', '.join(unknown)}", file=sys.stderr)
         return 1
 
+    # The largest first. One that is left for the end keeps a single process busy after the others
+    # are done, and in this order every part gets its share of them.
+    wanted = sorted(set(asked or recorded), key=lambda host: (-size(host), host))[options.part]
     with ProcessPoolExecutor() as pool:
-        results = list(pool.map(check, options.hosts or recorded, chunksize=4))
+        results = sorted(pool.map(check, wanted))
 
-    problems = {host: found for host, found, _ in results if found and host not in expected}
-    skipped = {host: why for host, _, why in results if why}
-    # An entry nothing needs any more would hide the next problem at that host.
-    stale = sorted(host for host, found, why in results if host in expected and not (found or why))
-    stale += sorted(set(expected) - set(recorded))
+    problems = {}
+    for host, changed, junk in results:
+        found = changed + ([] if host in expected else junk)
+        # An entry nothing needs any more would hide the next problem at that host.
+        if host in expected and not (changed or junk):
+            found = [f"named in {EXPECTED.name}, and nothing is wrong with it"]
+        if found:
+            problems[host] = found
+    for host in set(expected) - set(recorded):
+        problems[host] = [f"named in {EXPECTED.name}, and there is no recording of it"]
 
-    for host, found in problems.items():
+    for host, found in sorted(problems.items()):
         for line in found:
             print(f"{host}: {line}")
-    for host in stale:
-        print(f"{host}: named in {EXPECTED.name}, and nothing is wrong with it")
-    for host, why in skipped.items():
-        print(f"{host}: not read, {why}", file=sys.stderr)
-
-    if problems or stale:
-        print(f"\n{len(problems) + len(stale)} of {len(results)} recorded hosts need a look")
+    if problems:
+        print(f"\n{len(problems)} sites need a look, of {len(results)} that were read")
         return 1
-    print(f"ok: {len(results) - len(skipped)} recorded hosts, {len(expected)} expected")
+    print(f"ok: {len(results)} of {len(recorded)} recorded sites read as they were recorded")
     return 0
+
+
+def size(host: str) -> int:
+    return path_for(ROOT, host).stat().st_size
 
 
 if __name__ == "__main__":

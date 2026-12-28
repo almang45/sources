@@ -28,14 +28,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v7
+      - uses: ./.github/actions/setup
         with:
-          enable-cache: true
-      - run: uv sync
-
-      # Ubuntu does not let an ordinary program start the sandbox a browser needs.
-      - name: Let the browser start
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          browser: true
 
       - name: Run them
         env:

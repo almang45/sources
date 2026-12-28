@@ -37,7 +37,7 @@ If both look right, try one more novel. A fault on a single novel is usually a s
 | Only search is wrong                                          | The search stage  | 7     |
 
 `uv run poe explain <novel-url>` prints the size of the page first, which often settles it. To see whether the
-site or this repository changed, replay the recording: `uv run sourcelib run replay <host>`. If it still
+site or this repository changed, replay the recording: `uv run poe fixtures <host>`. If it still
 passes, the site changed. If it fails, look at the spec, its base, its hook or the interpreter.
 
 ## 3. The site moved

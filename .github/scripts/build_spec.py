@@ -21,7 +21,7 @@ from urllib.parse import parse_qsl, urljoin, urlsplit
 
 import yaml
 from bs4 import BeautifulSoup, Tag
-from check_bodies import look
+from check_recordings import look
 from find_text import best_element, is_prose, readable, text_of
 from sourcelib import Interpreter, Repository
 from sourcelib.core.urls import normalise_host, origin_of

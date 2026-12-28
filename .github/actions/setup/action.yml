@@ -1,0 +1,27 @@
+name: Set up
+description: Install what uv.lock names. Check the repository out first.
+
+inputs:
+  browser:
+    description: Whether this job opens pages in a browser
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    # No cache. It saves no time here, and jobs that read pages anybody can write would fill it: the
+    # link in an issue, or a lapsed domain in the nightly sweep. A release installs this way too.
+    - uses: astral-sh/setup-uv@v7
+      with:
+        enable-cache: false
+
+    # The interpreter of the format is the one in uv.lock, so a release of it cannot fail a pull
+    # request that touched neither. Python comes from .python-version, which names the oldest that
+    # lncrawl-sourcelib supports: a hook has to run there, and a newer spelling fails there.
+    - run: uv sync --locked
+      shell: bash
+
+    # Ubuntu does not let an ordinary program start the sandbox a browser needs.
+    - if: inputs.browser == 'true'
+      run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      shell: bash

@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from build_spec import shape
-from check_bodies import accepted, check
+from check_recordings import accepted, check
 from draft_source import (
     GONE,
     ROOT,

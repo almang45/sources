@@ -66,7 +66,7 @@ worse than one left alone, because the next person believes the reason in the fi
 
 - **One page of chapters is missing.** The site numbers its pages from another number than `{page}` does. See
   [patterns.md](patterns.md#say-what-the-site-numbers-its-pages-from).
-- **The text is mostly adverts, or has a menu in it.** `poe read` shows it. `poe bodies` looks for it in the
+- **The text is mostly adverts, or has a menu in it.** `poe read` shows it. `poe fixtures` looks for it in the
   recorded chapters. If something it reports belongs there, such as a translator's own notes, name the host in
   [`body-expected.json`](../.github/body-expected.json) with the reason.
 - **Every novel field is `ok`, and the body is empty.** The page's metadata fills in the title, authors and

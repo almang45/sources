@@ -52,7 +52,7 @@ from build_spec import (
     unique,
     weigh,
 )
-from check_bodies import accepted, look
+from check_recordings import accepted, look
 from find_text import readable
 from sourcelib import Interpreter, Repository
 from sourcelib.models import Novel

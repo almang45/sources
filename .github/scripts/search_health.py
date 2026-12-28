@@ -24,9 +24,12 @@ import json
 import pathlib
 import re
 import subprocess
+import sys
+
+from parts import add_part
+from sourcelib import Repository
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-CLI = ROOT / ".venv" / "bin" / "sourcelib"
 
 #: Errors that are the host refusing us rather than the spec being wrong. Reported, never failed on:
 #: a challenge is `health.yml`'s subject, and a spec cannot fix one.
@@ -68,23 +71,21 @@ def queries(title: str) -> list[str]:
 
 
 def searchable(host: str) -> bool:
-    """Whether this spec resolves to a search stage it claims to support."""
-    result = subprocess.run(
-        [str(CLI), "spec", "resolve", str(ROOT / "specs" / f"{host}.yaml")],
-        capture_output=True,
-        text=True,
-        cwd=str(ROOT),
-    )
-    text = result.stdout
-    if "can_search: false" in text:
-        return False
-    return bool(re.search(r"^search:", text, re.M))
+    """Whether this spec resolves to a search stage it claims to support.
+
+    A spec that cannot be read stops the run. This once asked the command line, which had changed,
+    and took its silence for a site without a search: for weeks the run passed and tested nothing.
+    """
+    repository = Repository(ROOT)
+    spec = repository.read(repository.spec_path(host))
+    return spec.search is not None and spec.can_search is not False
 
 
 def ask(host: str, query: str, timeout: int) -> tuple[int, str]:
     try:
         result = subprocess.run(
-            [str(CLI), "run", "search", str(ROOT / "specs" / f"{host}.yaml"), query, "--json"],
+            [sys.executable, "-m", "sourcelib"]
+            + ["run", "search", f"specs/{host}.yaml", query, "--json"],
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -102,6 +103,7 @@ def main() -> int:
     parser.add_argument("hosts", nargs="*", help="Hosts to check. Empty means every fixture.")
     parser.add_argument("-o", "--output", default="search-health.json")
     parser.add_argument("--timeout", type=int, default=240)
+    add_part(parser)
     args = parser.parse_args()
 
     wanted = args.hosts or sorted(
@@ -109,7 +111,7 @@ def main() -> int:
     )
 
     rows = []
-    for host in wanted:
+    for host in wanted[args.part]:
         if not (ROOT / "specs" / f"{host}.yaml").exists():
             continue
         title = recorded_title(host)

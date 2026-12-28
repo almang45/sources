@@ -57,7 +57,7 @@ uv run poe read specs/<host>.yaml <novel-url>       # the chapter list, and how 
 uv run poe search specs/<host>.yaml "<a title>"     # the only test of a `search` stage
 uv run poe resolve specs/<host>.yaml                # the spec with its base merged in
 uv run poe record specs/<host>.yaml <novel-url>     # save the pages as an offline test
-uv run poe all                                      # everything CI checks. Takes a few minutes
+uv run poe all                                      # everything CI checks. Takes a minute or two
 ```
 
 A novel URL is one novel's own page, never the site's front page.
@@ -100,6 +100,7 @@ command prints nothing for about 90 seconds and then says so. See
 - A comment in a spec records why something is odd: the site's behaviour, not what the selector says.
 - Commit subjects are imperative, with no type prefix and **no AI attribution trailers**.
 - Prose is plain and short, with few em-dashes. Python is formatted by `poe lint-fix`.
-- Merging reaches nobody by itself. A maintainer runs the **Release** workflow, which publishes `main`.
+- Merging reaches nobody by itself. A maintainer runs the **Release** workflow, which runs every
+  check on `main` again, and tags and publishes it only when they pass.
 - To test an unreleased interpreter, run `poe link ../sourcelib`, then call `.venv/bin/sourcelib` directly.
   `uv run` and `poe` put the locked version back.

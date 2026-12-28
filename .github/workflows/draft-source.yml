@@ -74,14 +74,9 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: ./.github/actions/setup
         with:
-          enable-cache: true
-      - run: uv sync
-
-      # Ubuntu does not let an ordinary program start the sandbox a browser needs.
-      - name: Let the browser start
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          browser: true
 
       # Through the environment: the text of an issue is anybody's, and would run if it were
       # pasted into the command.
@@ -106,6 +101,7 @@ jobs:
     concurrency:
       group: answer-${{ github.event.issue.number || github.run_id }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       actions: write
       contents: write

@@ -27,30 +27,34 @@ concurrency:
 
 jobs:
   search:
-    name: Ask every host for its own novel
+    name: Ask every host for its own novel, part ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # Half a minute for each host that has a search would keep one machine busy for an hour and a
+        # half. A few hosts that somebody typed need no more than one.
+        part: ${{ fromJSON(inputs.hosts && '[1]' || '[1, 2, 3, 4]') }}
     steps:
       - uses: actions/checkout@v7
-
-      - uses: astral-sh/setup-uv@v5
+      - uses: ./.github/actions/setup
         with:
-          enable-cache: true
-
-      - run: uv sync
+          browser: true
 
       # Through the environment, so that what was typed is only ever split into words.
       - name: Check
         env:
           HOSTS: ${{ inputs.hosts }}
+          PART: ${{ matrix.part }}/${{ strategy.job-total }}
         run: |
           read -r -a hosts <<< "$HOSTS"
           uv run python .github/scripts/search_health.py "${hosts[@]}" \
-            --output search-health.json
+            --part "$PART" --output search-health.json
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: search-health
+          name: search-health-${{ matrix.part }}
           path: search-health.json
           retention-days: 30

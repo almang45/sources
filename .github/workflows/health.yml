@@ -1,5 +1,7 @@
 name: Health
 
+# Asks every live site for its front page, and lists the ones that did not answer.
+
 on:
   schedule:
     - cron: "0 8 * * *"
@@ -16,12 +18,10 @@ jobs:
   probe:
     name: Probe live hosts
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-      - run: uv sync
+      - uses: ./.github/actions/setup
 
       - name: Probe
         run: uv run python .github/scripts/check_health.py -o health.json
