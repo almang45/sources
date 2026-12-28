@@ -101,6 +101,6 @@ command prints nothing for about 90 seconds and then says so. See
 - Commit subjects are imperative, with no type prefix and **no AI attribution trailers**.
 - Prose is plain and short, with few em-dashes. Python is formatted by `poe lint-fix`.
 - Merging reaches nobody by itself. A maintainer runs the **Release** workflow, which runs every
-  check on `main` again and tags it only when they pass. The tag publishes it.
+  check on `main` again, and tags and publishes it only when they pass.
 - To test an unreleased interpreter, run `poe link ../sourcelib`, then call `.venv/bin/sourcelib` directly.
   `uv run` and `poe` put the locked version back.

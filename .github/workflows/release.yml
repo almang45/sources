@@ -1,10 +1,10 @@
 name: Release
 
-# Checks main and tags it, and the tag starts publish.yml. Nothing is tagged unless every check in
-# validate.yml passed, and the tag goes on the commit that was checked, also when main has moved on
-# since.
+# Checks main, tags it and publishes it. Nothing is tagged unless every check in validate.yml passed,
+# and the tag goes on the commit that was checked, also when main has moved on since.
 #
-# The version is the last release's, with the chosen part raised and the parts after it zeroed.
+# The version is the last release's, with the chosen part raised and the parts after it zeroed. If
+# only publishing failed, "Re-run failed jobs" tries it again with the version that is already made.
 on:
   workflow_dispatch:
     inputs:
@@ -26,14 +26,19 @@ jobs:
     name: Validate
     uses: ./.github/workflows/validate.yml
 
-  # Holds the only token here that can write, so it installs nothing and runs nothing from the
-  # repository.
+  # Holds the only token here that can write to the repository, so it installs nothing and runs
+  # nothing from it.
   release:
     name: Tag and release
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     env:
+      GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       BUMP: ${{ inputs.bump }}
     steps:
@@ -46,8 +51,7 @@ jobs:
       # The tags are read on a line of their own, so that a failed call stops the release. In the
       # pipe below it would look like a repository that has no release yet.
       - name: Work out the version
-        env:
-          GH_TOKEN: ${{ github.token }}
+        id: version
         run: |
           tags=$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/")')
           last=$(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' <<< "$tags" | sort -V | tail -n 1 || true)
@@ -59,12 +63,23 @@ jobs:
             patch) patch=$((patch + 1)) ;;
             *) echo "::error::Choose major, minor or patch."; exit 1 ;;
           esac
-          echo "TAG=v$major.$minor.$patch" >> "$GITHUB_ENV"
+          echo "tag=v$major.$minor.$patch" >> "$GITHUB_OUTPUT"
           echo "The last release is ${last:-none}, so this one is v$major.$minor.$patch"
 
-      # Not with the workflow's own token: GitHub starts no workflow from a tag that one made, and
-      # publish.yml starts from the tag alone.
       - name: Release
         env:
-          GH_TOKEN: ${{ secrets.LNCRAWL_PAT }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+
+  # Called, because GitHub starts no workflow from a tag that a workflow's own token made. This run is
+  # on main, so the github-pages environment has to accept main besides the tags.
+  publish:
+    name: Publish
+    needs: release
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}

@@ -1,14 +1,21 @@
 name: Publish manifest
 
 # Tag-gated, not merge-gated. Merging to main reaches nobody: what installed apps receive is
-# decided by pushing a tag, so a batch of source fixes goes out when it is deliberately
-# released rather than the moment each one lands.
+# decided by a tag, so a batch of source fixes goes out when it is deliberately released rather
+# than the moment each one lands.
 #
-# A tag is the only thing that starts this. Release makes one, after every check has passed on the
-# commit it tags, so nothing is checked again here. To publish a tag again, run its last run again.
+# Release calls this with the tag it made, after every check has passed on that commit, so nothing is
+# checked again here. A tag that somebody pushes starts it too. To publish a tag again, re-run the job
+# that published it.
 on:
   push:
     tags: ["v*"]
+  workflow_call:
+    inputs:
+      tag:
+        description: The release tag to publish
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -28,7 +35,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       # The name is read from the environment and never pasted into the script, because `v1$(id)` is a
       # valid tag.
@@ -41,6 +48,7 @@ jobs:
 
       - uses: actions/checkout@v7
         with:
+          ref: refs/tags/${{ env.TAG }}
           fetch-depth: 0 # the manifest says when each source last changed
 
       # Somebody can push a tag by hand, and on any commit.
