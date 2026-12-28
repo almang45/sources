@@ -1,7 +1,7 @@
 name: Validate
 
-# Everything a change has to pass, in parts that run at the same time. Release and Publish call this
-# file, so what reaches the apps has passed the same checks as a pull request.
+# Everything a change has to pass, in parts that run at the same time. Release calls this file
+# before it tags, so what reaches the apps has passed the same checks as a pull request.
 #
 # Each check is a task in pyproject.toml, and `poe all` runs them all on your own computer.
 on:
@@ -14,8 +14,8 @@ on:
 permissions:
   contents: read
 
-# The name is the caller's when another workflow calls this, so that a push to main does not cancel
-# the checks of a release.
+# The name is Release when that calls this, so that a push to main does not cancel the checks of a
+# release.
 concurrency:
   group: validate-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

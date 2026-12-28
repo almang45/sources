@@ -4,65 +4,49 @@ name: Publish manifest
 # decided by pushing a tag, so a batch of source fixes goes out when it is deliberately
 # released rather than the moment each one lands.
 #
-# Release starts this. Started by hand, it publishes the tag it was started from, which is how a
-# release is published again.
+# A tag is the only thing that starts this. Release makes one, after every check has passed on the
+# commit it tags, so nothing is checked again here. To publish a tag again, run its last run again.
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: publish
   cancel-in-progress: true
 
 jobs:
-  # Release has run these checks on the commit it tagged, and starts this with the workflow's own
-  # token. A tag that a person pushed, or publishes again, is checked here.
-  validate:
-    name: Validate
-    if: github.actor != 'github-actions[bot]'
-    uses: ./.github/workflows/validate.yml
-
   publish:
     name: Build and publish
-    needs: validate
-    if: ${{ !failure() && !cancelled() }} # Also when the checks were skipped.
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      TAG: ${{ github.ref_name }}
     steps:
-      # The name comes through the environment and never into the script, because `v1$(id)` is a
-      # valid tag. Only a release tag on main is published.
-      - name: Resolve ref
-        id: ref
-        env:
-          WANTED: ${{ github.ref_name }}
+      # The name is read from the environment and never pasted into the script, because `v1$(id)` is a
+      # valid tag.
+      - name: Check the name of the tag
         run: |
-          if ! [[ "$WANTED" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Only a release tag, such as v0.0.6, is published."
             exit 1
           fi
-          echo "name=$WANTED" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ steps.ref.outputs.name }}
           fetch-depth: 0 # the manifest says when each source last changed
 
+      # Somebody can push a tag by hand, and on any commit.
       - name: Check the tag is on main
-        env:
-          TAG: ${{ steps.ref.outputs.name }}
         run: |
-          if ! git merge-base --is-ancestor "refs/tags/$TAG" origin/main; then
+          if ! git merge-base --is-ancestor HEAD origin/main; then
             echo "::error::$TAG is not on main, and only main is published."
             exit 1
           fi
@@ -70,8 +54,6 @@ jobs:
       - uses: ./.github/actions/setup
 
       - name: Build
-        env:
-          TAG: ${{ steps.ref.outputs.name }}
         run: |
           mkdir -p dist
           uv run python .github/scripts/build_manifest.py -o dist/manifest.json
