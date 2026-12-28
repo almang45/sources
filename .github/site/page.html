@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lightnovel Sources</title>
+<meta name="description" content="The files that tell Lightnovel Crawler how to read each website. {{live}} sites are supported in this release.">
+<meta property="og:title" content="Lightnovel Sources">
+<meta property="og:description" content="The files that tell Lightnovel Crawler how to read each website. {{live}} sites are supported in this release.">
+<meta property="og:url" content="{{site}}/">
+<meta name="theme-color" content="#00796e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='4' width='44' height='56' rx='3' fill='%23009587'/%3E%3Cpath d='M13 4a3 3 0 0 0-3 3v50a3 3 0 0 0 3 3h5V4z' fill='%23007a6e'/%3E%3Cpath d='M38 4v28l4-4 4 4V4z' fill='%23d8d8d8'/%3E%3C/svg%3E">
+<style>{{css}}</style>
+<script>document.documentElement.classList.add("js")</script>
+</head>
+<body>
+
+<header class="cover">
+  <div class="wrap">
+    <nav>
+      <h1>Lightnovel Sources</h1>
+      <a href="{{app}}">Get the app</a>
+      <a href="{{repo}}/blob/main/docs/README.md">Guides</a>
+      <a href="{{repo}}">GitHub</a>
+    </nav>
+    {{ribbon}}
+
+    <p class="lead">One small file for each website tells <a href="{{app}}">Lightnovel Crawler</a> where the title, the chapter list and the text are.</p>
+
+    <form class="ask" role="search">
+      <label for="q">Look up a site by its name, or by a novel's link</label>
+      <input id="q" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://novelfull.net/martial-peak.html">
+    </form>
+    <div class="answer" id="answer" aria-live="polite">
+      <p>{{live}} sites are supported. Another {{off}} are switched off, and each says why.</p>
+    </div>
+
+    <div class="shelf" id="shelf" aria-hidden="true"></div>
+    <div class="legend">
+      <button type="button" data-kind="s" aria-pressed="false"><i class="s"></i><b>{{search}}</b> can be searched by title</button>
+      <button type="button" data-kind="l" aria-pressed="false"><i class="l"></i><b>{{link}}</b> need a novel's link</button>
+      <button type="button" data-kind="x" aria-pressed="false"><i class="x"></i><b>{{off}}</b> are switched off</button>
+      <p>Each spine is a site, from A to Z. The thicker it is, the longer its definition.</p>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="works">
+    <div>
+      <h2>How it works</h2>
+      <p>The app downloads these files by itself from version 4.15.0 on, so a repaired site does not wait for a new version of the app.</p>
+      <p>{{extending}} of the {{live}} sites use one of {{bases}} shared templates, so their file can be as short as this:</p>
+<pre>spec: 1
+extends: base/wordpress.yaml
+base_url: https://example.com/</pre>
+      <p>The <a href="{{format}}">Source Definition Format</a> describes every field.</p>
+    </div>
+    <div>
+      <h2>For programs</h2>
+      <p>Everything here is a plain file. Each path in the manifest is served under this same address.</p>
+      <dl>
+        <dt><a href="manifest.json">manifest.json</a></dt>
+        <dd>Every file with its SHA-256, so a client fetches only what changed. Its revision is <code>{{rev}}</code>.</dd>
+        <dt><a href="sources.zip">sources.zip</a></dt>
+        <dd>The live definitions, the {{bases}} templates and the {{hooks}} Python helpers in one download.</dd>
+        <dt>specs/novelfull.net.yaml</dt>
+        <dd>One definition, named after its site. Those that are switched off are in <code>disabled/</code>.</dd>
+        <dt><a href="VERSION">VERSION</a></dt>
+        <dd>The name of this release.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section class="help" aria-label="What you can do">
+    <div>
+      <h2>A site is missing</h2>
+      <p>Send a link to one novel. A bot tries to write the definition and opens a pull request, or says why it could not.</p>
+      <a href="{{repo}}/issues/new?template=new-source.yml">Request a site</a>
+    </div>
+    <div>
+      <h2>A site stopped working</h2>
+      <p>Send a link to a novel that shows the problem. A bot reads it and proposes a fix, or says what it found.</p>
+      <a href="{{repo}}/issues/new?template=broken-source.yml">Report a broken site</a>
+    </div>
+    <div>
+      <h2>You want to fix it yourself</h2>
+      <p>Most fixes are a few lines of YAML. You need no Python, and one command tries every template for you.</p>
+      <a href="{{repo}}/blob/main/docs/adding-a-source.md">Read the walkthrough</a>
+    </div>
+  </section>
+
+  <section class="sites" id="sites">
+    <div class="bar">
+      <h2 id="count">{{total}} sites</h2>
+      <label>Show
+        <select id="feature">
+          <option value="">everything</option>
+          <option value="login">with sign-in ({{login}})</option>
+          <option value="comics">comics ({{comics}})</option>
+          <option value="mtl">machine translated ({{mtl}})</option>
+        </select>
+      </label>
+      <label>Language
+        <select id="language">
+          <option value="">any</option>
+          {{languages}}
+        </select>
+      </label>
+      <label>Order
+        <select id="order">
+          <option value="name">by name</option>
+          <option value="new">last changed first</option>
+        </select>
+      </label>
+    </div>
+    <table>
+      <thead><tr><th scope="col">Site</th><th scope="col">What you can do there</th><th scope="col">Last changed</th><th scope="col">Source</th></tr></thead>
+      <tbody>
+{{rows}}
+      </tbody>
+    </table>
+    <button type="button" id="more" hidden></button>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>Built from <a href="{{repo}}">lncrawl/sources</a> on {{date}}, when the release was published. The definitions are under the <a href="{{repo}}/blob/main/LICENSE">Apache License 2.0</a>.</p>
+</footer>
+
+<script>{{js}}</script>
+</body>
+</html>

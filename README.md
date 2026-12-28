@@ -166,7 +166,7 @@ After the merge, a maintainer runs the **Release** workflow. It uploads the live
 - A Python crawler that somebody added to their own app is used only for a site with no file here, in `specs/` or in
   `disabled/`.
 - The app refuses the sites in `disabled/`, and shows people the reason written there.
-- A `v*` tag pushed by hand publishes as well, with only the layout and the schema checked.
+- A `v*` tag pushed by hand publishes as well, but without the checks that **Release** runs first.
 
 </details>
 
