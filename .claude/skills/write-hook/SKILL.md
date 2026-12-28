@@ -55,8 +55,9 @@ If a base needs the hook, put it in `hooks/shared/` and bind it in the base.
   the JSON kept there, in place of `cookie`, as `hooks/sites/wuxiaworld.com.py` does. The `url` must be on the
   subdomain that keeps it.
 - When the username or the password of a login is not a name and a password, say so in a `LOGIN_FORM` dictionary
-  beside the hook: `password` (what it is), `help` (where to find it, and what the login spends), and `usernames`
-  (the only ones the hook takes, each with a few words on what it does). A reader can keep a login for each of
+  beside the hook: `password` (what it is), `help` (where to find it), `note` (what to know before using the
+  login, such as what it spends), and `usernames` (the only ones the hook takes, each with a few words on what
+  it does). A reader can keep a login for each of
   them and choose the one to use. See `hooks/sites/wuxiaworld.com.py`.
 - Write a `check_login(ctx)` in the same file, which the app calls when the reader tests a login. It asks the site,
   returns nothing when the site takes the login, and raises a `ValueError` with the reason when it does not. It must

@@ -8,7 +8,7 @@ the username says what may be done with it:
     Bearer karma    also unlock chapters, with karma
 
 Unlocking has no limit. The app uses a login only for the downloads of the user who saved it, from
-4.15.4 on; before that one login was used for every user's downloads. Advance chapters are listed
+4.16.0 on; before that one login was used for every user's downloads. Advance chapters are listed
 as far as an active sponsorship opens them, and are never unlocked.
 
 A locked chapter fails instead of being saved as the page's teaser, which is also what an expired
@@ -54,8 +54,8 @@ BROWSER_LOGIN = {
 LOGIN_FORM = {
     "password": "Access token",
     "help": "Sign in to the site in your browser and open its developer tools. The token is what "
-    "the site sends to api2.wuxiaworld.com after 'Authorization: Bearer'. Unlocking has no limit: "
-    "it spends on every locked chapter that you download.",
+    "the site sends to api2.wuxiaworld.com after 'Authorization: Bearer'.",
+    "note": "Unlocking has no limit: it spends on every locked chapter that you download.",
     "usernames": {
         "Bearer": "Read only",
         "Bearer key": "Unlock with keys",
