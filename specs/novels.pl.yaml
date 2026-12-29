@@ -1,0 +1,49 @@
+# A bot check stands in front of every page, and turns away what claims to be a browser. A client that
+# gives a name of its own is let in, so this needs a scraper that has `app_name`.
+spec: 1
+base_url: https://www.novels.pl/
+language: en
+rate_limit: 1
+
+search:
+  request:
+    get: "{origin}/?search={query|urlencode}"
+  # The first link of a row is the cover, and the sidebar links a random novel.
+  css: "table.table-striped .xxxx a[href*='/novel/']"
+  fields:
+    title: {}
+    url: { attr: href }
+
+novel:
+  # The heading adds the kind of novel, as in "(Web Novel)".
+  title: { css: title, pipe: [{ regex: { pattern: "^(.*?)\\s*\\|\\s*Novels\\.pl" } }, trim] }
+  cover: { css: ".imageCover img", attr: src }
+  authors: { css: "a[href^='/author/']", all: true }
+  tags: { css: "[itemprop='genre'] a", all: true }
+  synopsis: { css: "p[itemprop='description']" }
+
+toc:
+  request:
+    get: "{novel_url}"
+    paginate:
+      last:
+        css: ".pagination a"
+        all: true
+        attr: href
+        pipe: [{ regex: { pattern: "[?&]p=(\\d+)" } }, max]
+      url: "{novel_url}?p={page}"
+  items:
+    css: "tr[id^='c_'] a[href*='/novel/']"
+    reverse: true
+    fields:
+      title: {}
+      url: { attr: href }
+
+chapter:
+  body:
+    css: "#chapter-content"
+    pipe:
+      - strip_css: [h4]
+      - strip_matching: { pattern: "^This chapter is updated by Novels\\.pl", tags: [p] }
+      - unwrap: [a, span]
+      - paragraphs
