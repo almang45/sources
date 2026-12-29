@@ -1,7 +1,6 @@
 spec: 1
 extends: base/wordpress.yaml
 base_url: https://18.foxaholic.com/
-disabled: "Not confirmed yet. A bot check stands in front of every page, and it has not been passed so far. Checked 2026-12-25."
 
 novel:
   request:
@@ -11,14 +10,24 @@ novel:
   title:
     css: 'meta[property="og:title"]'
     attr: content
+    # The base strips tags from its heading, and an attribute has none.
+    pipe: [trim]
   cover: { css: ".summary_image a img", attr: [data-src, src] }
   authors: { css: '.author-content a[href*="novel-author"]', all: true }
 
 toc:
   request:
     render: true
+  items:
+    # The page holds the free chapters a second time, in a tab of their own.
+    css: 'ul.version-chap:not([data-tab="free"]) li.wp-manga-chapter:not(.premium-block) a:not(.c-new-tag)'
 
 chapter:
   request:
     render: true
     wait_for: ".reading-content p"
+  body:
+    pipe:
+      # Donation banners around the text, and a notice above it that sells the book.
+      - strip_css: ['[class*="foxah-"]', ".chapter-warning"]
+      - clean_body

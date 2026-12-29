@@ -1,6 +1,5 @@
 spec: 1
 base_url: https://novelasligeras.net/
-disabled: "The site blocks automated visitors outright, a browser on a home connection included. Checked 2026-12-25."
 language: es
 
 search:
@@ -27,4 +26,10 @@ toc:
       url: { attr: href }
 
 chapter:
-  body: { css: ".entry-content, .wpb_text_column" }
+  body:
+    css: ".entry-content, .wpb_text_column"
+    pipe:
+      # The buttons to the chapters beside this one, above and below the text.
+      - strip_css: ['[class*="btn-align-"]']
+      - unwrap: [a, span]
+      - paragraphs

@@ -1,0 +1,31 @@
+# 书宝网完本. Shares a name with shubaow.net and nothing else: another install, in UTF-8. A novel page
+# shows only its newest chapters, and the whole list is on pages of fifty under /dir/.
+spec: 1
+base_url: https://www.shubaowb.com/
+language: zh
+
+vars:
+  id: { on: url, regex: "/novel/(\\d+)" }
+
+novel:
+  title: { css: "div.book_box dt.name" }
+  authors: { css: "div.book_box dd.dd_box span", pipe: [{ strip_prefix: "作者：" }, trim] }
+  synopsis: { css: "div.book_about dd" }
+  tags: { css: 'meta[property="og:novel:category"]', attr: content }
+
+toc:
+  request:
+    get: "{origin}/novel/{vars.id}/dir/1.html"
+    paginate:
+      # The pager is a select filled in by a script, so only the link to the next page can be read.
+      next: { css: "div.listpage span.right a[href]", attr: href }
+  items:
+    css: "div.book_last dd a"
+    fields:
+      # A row reads `[12] title`, and the number is the row's place in the list.
+      title: { pipe: [{ replace: { pattern: "^\\s*\\[\\d+\\]\\s*", with: "" } }, trim] }
+      url: { attr: href }
+
+chapter:
+  body:
+    css: "div#chaptercontent"
