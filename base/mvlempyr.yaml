@@ -29,3 +29,8 @@ toc:
 chapter:
   body:
     css: "#chapter-content"
+    pipe:
+      # The reader keeps its loading spinner inside the text, as a picture after the last line.
+      - strip_css: ["#chapter-loading"]
+      - unwrap: [a, abbr, acronym, label, span, time]
+      - paragraphs
