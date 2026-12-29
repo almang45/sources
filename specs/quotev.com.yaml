@@ -1,0 +1,34 @@
+# A script check stands in front of every page. A browser passes it, but the cookie it earns is refused
+# when another client sends it, so every page is read in the browser.
+spec: 1
+base_url: https://www.quotev.com/
+
+novel:
+  request:
+    get: "{novel_url}"
+    render: true
+    wait_for: "#quizHeaderTitle h1"
+  title: { css: "#quizHeaderTitle h1" }
+  cover: { css: 'meta[property="og:image"]', attr: content }
+  authors: { css: ".quizAuthorList a[rel='author']", all: true }
+  tags: { css: "a[href^='/stories/c/']", all: true }
+
+toc:
+  request:
+    page: novel
+  items:
+    css: "#rselectList a"
+    fields:
+      title: {}
+      url: { attr: href }
+
+chapter:
+  request:
+    get: "{chapter.url}"
+    render: true
+    wait_for: "#rescontent"
+  body:
+    css: "#rescontent"
+    pipe:
+      - strip_css: [".nosel"]
+      - paragraphs
