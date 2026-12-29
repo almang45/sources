@@ -14,6 +14,13 @@ novel:
     pipe: [trim]
   cover: { css: ".summary_image a img", attr: [data-src, src] }
   authors: { css: '.author-content a[href*="novel-author"]', all: true }
+  synopsis:
+    css: .description-summary
+    pipe:
+      # The same donation banners as around a chapter.
+      - strip_css: ['[class*="foxah-"]']
+      - unwrap: [a, abbr, acronym, label, span, time]
+      - paragraphs
 
 toc:
   request:
